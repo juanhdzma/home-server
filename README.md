@@ -69,7 +69,12 @@ Everything runs on one host, `192.168.78.250`. Each stack is a git stack in Port
 | `monitoring` | beszel and its agent |
 | `watchtower` | Watchtower |
 | `dbms` | libredb |
-| `automati`, `crewi`, `fondi`, `moni` | Apps from their own repos, images on GitHub Container Registry |
+| [`automati`](https://github.com/juanhdzma/automati) | HTTP API for personal automations |
+| [`crewi`](https://github.com/juanhdzma/crewi) | Browser party games for remote teams |
+| [`fondi`](https://github.com/juanhdzma/fondi) | Dashboard for a shared investment pool |
+| [`moni`](https://github.com/juanhdzma/moni) | Personal finance tracker |
+
+The four linked stacks are my own apps: each is built from its repo and published to GitHub Container Registry.
 
 To rebuild the server from scratch, follow [docs/SETUP.md](docs/SETUP.md).
 
