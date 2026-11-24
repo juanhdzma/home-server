@@ -3,7 +3,9 @@ services:
     image: ghcr.io/juanhdzma/moni:latest
     container_name: moni
     restart: unless-stopped
-
+    environment:
+      MONI_PASSWORD_HASH: ${MONI_PASSWORD_HASH}
+      MONI_TRUSTED_PROXIES: 172.20.0.0/16
     volumes:
       - db:/app/backend/data
     networks:
