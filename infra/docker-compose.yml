@@ -24,7 +24,7 @@ services:
     image: pihole/pihole:latest
     environment:
       TZ: "America/Bogota"
-      FTLCONF_webserver_api_password: "${ADMIN_PASSWORD}"
+      FTLCONF_webserver_api_password: "${ADMIN_PASSWORD:?ADMIN_PASSWORD is required}"
       FTLCONF_dns_listeningMode: "ALL"
       FTLCONF_misc_dnsmasq_lines: |-
         filter-AAAA
@@ -38,6 +38,23 @@ services:
       vpn:
         ipv4_address: 10.42.42.53
     restart: unless-stopped
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: cloudflared
+    restart: unless-stopped
+    command: tunnel run
+    environment:
+      TUNNEL_TOKEN: "${TUNNEL_TOKEN:?TUNNEL_TOKEN is required}"
+      TUNNEL_METRICS: "localhost:2000"
+    networks:
+      - proxy
+    healthcheck:
+      test: ["CMD", "cloudflared", "tunnel", "--metrics", "localhost:2000", "ready"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
 
 networks:
   dns_macvlan:

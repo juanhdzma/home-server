@@ -14,6 +14,7 @@ Run the steps in order. Each section explains what the block does, then gives th
 8. [journald size cap](#journald-size-cap)
 9. [Scheduled tasks](SCHEDULE.md)
 10. [Router](#router)
+11. [Public apps](#public-apps)
 
 ## Static IP
 
@@ -156,8 +157,22 @@ sudo systemctl restart systemd-journald
 
 Outside the server, on the router (`192.168.78.1`):
 
-- **Port forward** of `51820/udp` to `192.168.78.250`, for WireGuard.
+- **Port forward** of `51820/udp` to `192.168.78.250`, for WireGuard. It's the only one: `80` and `443` stay closed.
 - **DHCP** handing out `192.168.78.251` (Pi-hole) as the network's DNS, with the pool limited to `192.168.78.2`–`192.168.78.249` so it never hands out the server's or Pi-hole's static IPs.
 - **DHCP reservations** for the devices automati controls by IP: fan `192.168.78.2`, curtain `192.168.78.3` and TV `192.168.78.25`. A new device needs its own reservation.
 
-The `*.nufi.com.co` domains resolve in public DNS to `192.168.78.250`, a private IP: they only work from the LAN or the VPN, and need no port forward for `80` or `443`.
+Private `*.nufi.com.co` domains resolve in public DNS to `192.168.78.250`, a private IP: they only work from the LAN or the VPN. Their certificates are issued with a Cloudflare DNS challenge, so they need no open port either.
+
+## Public apps
+
+Anything reachable from the internet goes through a Cloudflare Tunnel, run by `cloudflared` in the `infra` stack. It connects outwards, so the router forwards nothing for it. Today only `crewi` is public.
+
+The tunnel is created in Cloudflare under **Zero Trust → Networks → Tunnels**, with the `cloudflared` connector. Its token goes in `TUNNEL_TOKEN` of the `infra` stack.
+
+To publish an app:
+
+1. Deploy its stack on `infra_proxy`.
+2. Delete any DNS record that already uses the hostname.
+3. Add a public hostname to the tunnel, with service `http://<container_name>:<internal port>` (e.g. `http://crewi:8080`). Cloudflare creates the DNS record and serves HTTPS.
+
+A public hostname is open to anyone, so the app needs its own login or a Cloudflare Access policy. Admin panels and automati stay private.

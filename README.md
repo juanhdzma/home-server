@@ -15,7 +15,7 @@
 **What home-server does:** each service is a folder with a `docker-compose.yml` that Portainer deploys straight from this repo. The host configuration that can't live in a compose file is written down step by step in [docs/SETUP.md](docs/SETUP.md).
 
 > [!WARNING]
-> Built for a trusted home network: only WireGuard is meant to be reachable from the internet. Details in [Security](#security).
+> Built for a trusted home network: from the internet, only WireGuard and the apps published through a Cloudflare Tunnel are meant to be reachable. Details in [Security](#security).
 
 [Features](#features) · [How do I…](#how-do-i) · [Running](#running) · [Configuration](#configuration) · [Documentation](#documentation) · [Security](#security)
 
@@ -26,6 +26,7 @@
 - Reverse proxy with Let's Encrypt certificates for `*.nufi.com.co`
 - Network-wide ad blocking and local DNS with Pi-hole
 - WireGuard VPN to reach everything from outside
+- Cloudflare Tunnel to publish selected apps without opening ports
 
 **Home**
 
@@ -63,7 +64,7 @@ Everything runs on one host, `192.168.78.250`. Each stack is a git stack in Port
 
 | Stack | Runs |
 |---|---|
-| `infra` | Nginx Proxy Manager, Pi-hole |
+| `infra` | Nginx Proxy Manager, Pi-hole, cloudflared |
 | `portainer` | Portainer, applied by hand |
 | `vpn` | wg-easy (WireGuard) |
 | `monitoring` | beszel and its agent |
@@ -95,5 +96,6 @@ Stacks that need secrets ship an `example.env`. Copy it to `stack.env` in the sa
 
 Built for a trusted home network, not the public internet.
 
-- **Only WireGuard needs to be exposed.** The router only has to forward `51820/udp`, and the domains resolve to a private IP, so they only work from the LAN or the VPN.
+- **Only WireGuard needs an open port.** The router only has to forward `51820/udp`. Private domains resolve to a private IP, so they only work from the LAN or the VPN.
+- **Public apps go through a Cloudflare Tunnel.** Only the hostnames declared in the tunnel are reachable, as described in [Public apps](docs/SETUP.md#public-apps).
 - **Secrets never reach the repo.** They live in `stack.env` (gitignored) and in each stack's environment variables in Portainer.
