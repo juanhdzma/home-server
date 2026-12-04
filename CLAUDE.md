@@ -12,5 +12,25 @@ Repo de infra: un folder por stack, cada uno con su `docker-compose.yml` para de
 - Cada service debe declarar un `container_name` explícito.
 - Cada service debe conectarse a la network externa `infra_proxy`, excepto los que usan `network_mode: host`.
 - Cada service debe tener un healthcheck. Si la imagen ya trae `HEALTHCHECK`, no se repite en el compose; si no, se declara bajo `healthcheck:` con un comando que exista dentro de la imagen.
-- Los datos persistentes deben usar named volumes declarados bajo `volumes:` sin `name:`. Preferí el nombre lógico más corto que siga siendo claro, sin repetir el contexto que Compose ya agrega con el prefijo del stack.
+- Los datos persistentes deben usar named volumes declarados bajo `volumes:` sin `name:`. Prefiere el nombre lógico más corto que siga siendo claro, sin repetir el contexto que Compose ya agrega con el prefijo del stack.
 - Cada stack que use variables de entorno debe incluir un `example.env` versionado con valores de ejemplo y un `stack.env` ignorado con los valores reales de deploy.
+
+## Publicar una app a internet
+
+Solo se publica por el Cloudflare Tunnel `home-server`; el router no abre `80` ni `443`.
+
+1. El stack debe estar desplegado y conectado a `infra_proxy`. No necesita `ports:`, proxy host en Nginx Proxy Manager ni certificado.
+2. La app debe tener su propio login o una policy de Cloudflare Access: la ruta queda abierta a cualquiera. Los paneles de administración y automati no se publican.
+3. Si el hostname ya tiene un registro DNS en Cloudflare, bórralo.
+4. En Cloudflare: **Networking > Tunnels > home-server > Routes > Add route > Published application**.
+
+   | Campo | Valor |
+   |---|---|
+   | Subdomain | El nombre de la app, de un solo nivel |
+   | Domain | `nufi.com.co` |
+   | Path | Vacío |
+   | Service URL | `http://<container_name>:<puerto interno>` |
+
+5. Prueba el hostname desde datos móviles, sin VPN.
+
+No hace falta redesplegar `infra`. Para quitar una app de internet, borra su ruta.

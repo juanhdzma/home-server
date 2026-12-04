@@ -167,12 +167,6 @@ Private `*.nufi.com.co` domains resolve in public DNS to `192.168.78.250`, a pri
 
 Anything reachable from the internet goes through a Cloudflare Tunnel, run by `cloudflared` in the `infra` stack. It connects outwards, so the router forwards nothing for it. Today only `crewi` is public.
 
-The tunnel is created in Cloudflare under **Zero Trust → Networks → Tunnels**, with the `cloudflared` connector. Its token goes in `TUNNEL_TOKEN` of the `infra` stack.
+The tunnel is created in Cloudflare under **Networking → Tunnels**, with the `cloudflared` connector. Its token goes in `TUNNEL_TOKEN` of the `infra` stack.
 
-To publish an app:
-
-1. Deploy its stack on `infra_proxy`.
-2. Delete any DNS record that already uses the hostname.
-3. Add a public hostname to the tunnel, with service `http://<container_name>:<internal port>` (e.g. `http://crewi:8080`). Cloudflare creates the DNS record and serves HTTPS.
-
-A public hostname is open to anyone, so the app needs its own login or a Cloudflare Access policy. Admin panels and automati stay private.
+To publish an app, follow the steps in [CLAUDE.md](../CLAUDE.md#publicar-una-app-a-internet).
