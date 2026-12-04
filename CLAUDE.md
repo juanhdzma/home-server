@@ -60,3 +60,7 @@ Las apps privadas pasan por Nginx Proxy Manager y no se agregan al tunnel.
 
 4. En la pestaña **SSL**, pide un certificado nuevo con **Use a DNS Challenge**, proveedor Cloudflare y el API token. En todo proxy host van siempre activados **Force SSL**, **HTTP/2 Support** y **HSTS Enabled**; **HSTS Sub-domains** va apagado.
 5. Prueba el dominio desde la LAN o la VPN.
+
+## API de Portainer
+
+`portainer-api.env`, en la raíz e ignorado por git, tiene `PORTAINER_URL` y `PORTAINER_TOKEN` (header `X-API-KEY`). Sirve para redesplegar stacks sin entrar a la UI, solo cuando se pida. Al redesplegar hay que reenviar las variables actuales del stack o se borran. El token nunca se imprime ni se versiona.
