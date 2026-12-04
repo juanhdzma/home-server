@@ -34,3 +34,29 @@ Solo se publica por el Cloudflare Tunnel `home-server`; el router no abre `80` n
 5. Prueba el hostname desde datos móviles, sin VPN.
 
 No hace falta redesplegar `infra`. Para quitar una app de internet, borra su ruta.
+
+## Publicar una app privada (LAN y VPN)
+
+Las apps privadas pasan por Nginx Proxy Manager y no se agregan al tunnel.
+
+1. El stack debe estar desplegado y conectado a `infra_proxy`. No necesita `ports:`.
+2. En Cloudflare, en el DNS de `nufi.com.co`, crea un registro:
+
+   | Campo | Valor |
+   |---|---|
+   | Type | `A` |
+   | Name | El nombre de la app |
+   | IPv4 address | `192.168.78.250` |
+   | Proxy status | DNS only |
+
+3. En Nginx Proxy Manager, **Add Proxy Host**:
+
+   | Campo | Valor |
+   |---|---|
+   | Domain Names | `<app>.nufi.com.co` |
+   | Scheme | `http` |
+   | Forward Hostname / IP | `<container_name>` |
+   | Forward Port | El puerto interno |
+
+4. En la pestaña **SSL**, pide un certificado nuevo con **Use a DNS Challenge**, proveedor Cloudflare y el API token. En todo proxy host van siempre activados **Force SSL**, **HTTP/2 Support** y **HSTS Enabled**; **HSTS Sub-domains** va apagado.
+5. Prueba el dominio desde la LAN o la VPN.
