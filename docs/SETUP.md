@@ -4,6 +4,7 @@ How to rebuild the server from scratch on a clean Ubuntu Server 24.04. Everythin
 
 Run the steps in order. Each section explains what the block does, then gives the commands.
 
+0. [Adapting to your network](#adapting-to-your-network)
 1. [Static IP](#static-ip)
 2. [Docker](#docker)
 3. [Docker log rotation](#docker-log-rotation)
@@ -15,6 +16,23 @@ Run the steps in order. Each section explains what the block does, then gives th
 9. [Scheduled tasks](SCHEDULE.md)
 10. [Router](#router)
 11. [Public apps](#public-apps)
+
+## Adapting to your network
+
+The repo describes one specific home network. To replicate it, fork the repo and replace these values with yours:
+
+| Value here | What it is | Where it's used |
+|---|---|---|
+| `192.168.78.0/24`, `192.168.78.1` | LAN subnet and router | `infra/docker-compose.yml`, this doc |
+| `192.168.78.250` | Server static IP | This doc, the README, DNS records |
+| `192.168.78.251` | Pi-hole's own IP on the LAN | `infra/docker-compose.yml`, this doc |
+| `192.168.78.2`, `.3`, `.4`, `.25` | Reserved IPs of the devices automati controls | The router |
+| `enp1s0` | Server network interface | `infra/docker-compose.yml`, this doc |
+| `America/Bogota` | Timezone | `infra` and `watchtower` compose files, [SCHEDULE.md](SCHEDULE.md) |
+| `nufi.com.co` | Domain, managed in Cloudflare | Proxy hosts, tunnel routes, the docs |
+| `juanhdzma` | Server user and GitHub account | SSH commands, repository URL |
+
+The `ghcr.io/juanhdzma` images are public, so they can be used as they are.
 
 ## Static IP
 
@@ -127,7 +145,7 @@ sudo ufw logging off
 
 ## Key-only SSH
 
-The user has passwordless sudo, so their SSH key is as good as root. Password login is disabled and only the public key remains. The file uses the `10-` prefix because sshd keeps the first value it reads, and the installer leaves a `50-cloud-init.conf` with `PasswordAuthentication yes`.
+Password login is disabled and only public keys remain. The file uses the `10-` prefix because sshd keeps the first value it reads, and the installer leaves a `50-cloud-init.conf` with `PasswordAuthentication yes`.
 
 First copy the key from every machine that needs access: `ssh-copy-id juanhdzma@192.168.78.250`.
 
@@ -165,7 +183,7 @@ Outside the server, on the router (`192.168.78.1`):
 
 - **Port forward** of `51820/udp` to `192.168.78.250`, for WireGuard. It's the only one: `80` and `443` stay closed.
 - **DHCP** handing out `192.168.78.251` (Pi-hole) as the network's DNS, with the pool limited to `192.168.78.2`–`192.168.78.249` so it never hands out the server's or Pi-hole's static IPs.
-- **DHCP reservations** for the devices automati controls by IP: fan `192.168.78.2`, curtain `192.168.78.3` and TV `192.168.78.25`. A new device needs its own reservation.
+- **DHCP reservations** for the devices automati controls by IP: fan `192.168.78.2`, curtain `192.168.78.3`, light `192.168.78.4` and TV `192.168.78.25`. A new device needs its own reservation.
 
 Private `*.nufi.com.co` domains resolve in public DNS to `192.168.78.250`, a private IP: they only work from the LAN or the VPN. Their certificates are issued with a Cloudflare DNS challenge, so they need no open port either.
 
