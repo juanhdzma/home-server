@@ -1,0 +1,22 @@
+name: compose
+
+on:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Validate every stack
+        run: |
+          for file in */docker-compose.yml; do
+            env="${file%/*}/example.env"
+            [ -f "$env" ] || env=/dev/null
+            echo "$file"
+            docker compose --env-file "$env" -f "$file" config --quiet
+          done

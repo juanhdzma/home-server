@@ -17,7 +17,7 @@
 > [!WARNING]
 > Built for a trusted home network: from the internet, only WireGuard and the apps published through a Cloudflare Tunnel are meant to be reachable. Details in [Security](#security).
 
-[Features](#features) · [How do I…](#how-do-i) · [Running](#running) · [Configuration](#configuration) · [Documentation](#documentation) · [Security](#security)
+[Features](#features) · [How do I…](#how-do-i) · [Running](#running) · [Configuration](#configuration) · [Documentation](#documentation) · [Security](#security) · [License](LICENSE)
 
 ## Features
 
@@ -98,3 +98,7 @@ Built for a trusted home network, not the public internet.
 - **Only WireGuard needs an open port.** The router only has to forward `51820/udp`. Private domains resolve to a private IP, so they only work from the LAN or the VPN.
 - **Public apps go through a Cloudflare Tunnel.** Only the hostnames declared in the tunnel are reachable, and public apps run on their own network, apart from everything private, as described in [Public apps](docs/SETUP.md#public-apps).
 - **Secrets never reach the repo.** They live in `stack.env` (gitignored) and in each stack's environment variables in Portainer.
+
+---
+
+AGPL-3.0 · [LICENSE](LICENSE)
