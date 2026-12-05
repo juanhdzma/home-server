@@ -71,13 +71,13 @@ It only applies to containers created afterwards, so it goes before Portainer an
 Portainer is the only container that isn't deployed as a Portainer stack. Its compose file is [`portainer/docker-compose.yml`](../portainer/docker-compose.yml), and on the server it lives in `~/infra/portainer/`. The folder must be named `portainer` so Compose names the volume `portainer_data`.
 
 ```sh
-docker network create infra_proxy
+docker network create --subnet 172.20.0.0/16 infra_proxy
 mkdir -p ~/infra/portainer
 cp portainer/docker-compose.yml ~/infra/portainer/
 docker compose -f ~/infra/portainer/docker-compose.yml up -d
 ```
 
-- **`infra_proxy` is created by hand** because Portainer needs it before any stack exists. Every stack, `infra` included, declares it as external.
+- **`infra_proxy` is created by hand** because Portainer needs it before any stack exists. Every stack, `infra` included, declares it as external. Its subnet is fixed because `moni` trusts the proxy headers of that range.
 - **The image uses the `alpine` tag** because the default one has no shell or `wget` for the healthcheck.
 - **Nginx Proxy Manager reaches it by name** (`portainer:9000`). Only `9443` is published, as direct access that doesn't depend on the proxy.
 
@@ -85,7 +85,7 @@ Then deploy every other folder as a stack, one by one. Start with `infra`: it cr
 
 ### Deploy a stack
 
-1. If the folder has an `example.env`, copy it to `stack.env` in the same folder and fill in the real values. `stack.env` is gitignored, so it stays on your machine.
+1. If the folder has an `example.env`, copy it to `stack.env` in the same folder and fill in the real values. `stack.env` is gitignored, so it stays on your machine. Every variable is required and the deploy fails if one is missing. The `monitoring` keys come from the beszel hub in that same stack, so on a new server deploy it with the example values, create the system in beszel and redeploy with the real ones.
 2. In Portainer: **Stacks → Add stack → Repository**, and fill in:
 
    | Field | Value |

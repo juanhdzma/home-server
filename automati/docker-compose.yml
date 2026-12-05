@@ -4,12 +4,12 @@ services:
     container_name: automati
     restart: unless-stopped
     environment:
-      TUYA_KEY_FAN: ${TUYA_KEY_FAN}
-      TUYA_KEY_LIGHT: ${TUYA_KEY_LIGHT}
-      TUYA_KEY_CURTAIN: ${TUYA_KEY_CURTAIN}
-      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN}
-      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID}
-      TV_HOST: ${TV_HOST:-}
+      TUYA_KEY_FAN: ${TUYA_KEY_FAN:?TUYA_KEY_FAN is required}
+      TUYA_KEY_LIGHT: ${TUYA_KEY_LIGHT:?TUYA_KEY_LIGHT is required}
+      TUYA_KEY_CURTAIN: ${TUYA_KEY_CURTAIN:?TUYA_KEY_CURTAIN is required}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:?TELEGRAM_BOT_TOKEN is required}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:?TELEGRAM_CHAT_ID is required}
+      TV_HOST: ${TV_HOST:?TV_HOST is required}
       DB_PATH: /data/automati.db
     volumes:
       - db:/data

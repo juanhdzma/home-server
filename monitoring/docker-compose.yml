@@ -25,8 +25,8 @@ services:
       - beszel_agent:/var/lib/beszel-agent
     environment:
       LISTEN: 45876
-      KEY: ${BESZEL_AGENT_KEY}
-      TOKEN: ${BESZEL_AGENT_TOKEN}
+      KEY: ${BESZEL_AGENT_KEY:?BESZEL_AGENT_KEY is required}
+      TOKEN: ${BESZEL_AGENT_TOKEN:?BESZEL_AGENT_TOKEN is required}
       HUB_URL: http://192.168.78.250:8090
     healthcheck:
       test: ['CMD', '/agent', 'health']

@@ -4,7 +4,8 @@ services:
     container_name: fondi
     restart: unless-stopped
     environment:
-      - ADMIN_PASSWORD=${ADMIN_PASSWORD}
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD:?ADMIN_PASSWORD is required}
+      - ALLOWED_ORIGINS=
     volumes:
       - db:/data
     networks:
