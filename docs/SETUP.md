@@ -116,7 +116,7 @@ Then deploy every other folder as a stack, one by one. Start with `infra`: it cr
    | GitOps updates | Off: stacks are redeployed by hand after a push |
    | Environment variables | **Load variables from .env file** and pick that folder's `stack.env` |
 
-3. **Deploy the stack.** Images come from Docker Hub or `ghcr.io/juanhdzma`, and all of them are public, so no registry credentials are needed.
+3. **Deploy the stack.** Images come from Docker Hub and GitHub Container Registry, and all of them are public, so no registry credentials are needed.
 4. If it has a web UI, add a proxy host in Nginx Proxy Manager: the domain, scheme `http`, and as forward host the `container_name` with its internal port (e.g. `fondi`, `8000`). Stacks on `local_network` are reached by name.
 
 To change a stack later, push the change and use **Pull and redeploy** in Portainer. Its environment variables stay as they were.
@@ -129,7 +129,7 @@ ssh -L 8181:localhost:81 juanhdzma@192.168.78.250
 
 ## Firewall
 
-UFW denies incoming traffic by default. Only services listening directly on the host need a rule, and today that's just SSH.
+UFW denies incoming traffic by default. Only services reached directly on the host from the network need a rule, and today that's just SSH. `beszel-agent` also runs on the host network, but it connects out to the hub over loopback, so it needs none.
 
 ```sh
 sudo ufw default deny incoming

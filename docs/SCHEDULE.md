@@ -39,8 +39,19 @@ The check is daily; the install is weekly. `apt-daily-upgrade.timer` fires every
 
 The 7 days count from the last install (`/var/lib/apt/periodic/unattended-upgrades-stamp`), not from a fixed weekday, and apt compares dates, not hours. If the server is off on the day it's due, it installs the next day instead of waiting another week. A manual `unattended-upgrade` run restarts the cycle from that day.
 
-If the update leaves `/var/run/reboot-required`, the server reboots at 03:00 Colombia (`Automatic-Reboot-Time "08:00"`, in UTC).
+The reboot only happens if the update leaves `/var/run/reboot-required`.
 
 ## Watchtower
 
-Every day at 02:00 (`WATCHTOWER_SCHEDULE: "0 0 2 * * *"`, `TZ: America/Bogota`). It pulls new images, recreates the containers, deletes the old images and reports to Telegram. A run can also be forced through its HTTP API, see [watchtower/README.md](../watchtower/README.md).
+Every day at 02:00 (`WATCHTOWER_SCHEDULE: "0 0 2 * * *"`, `TZ: America/Bogota`). It checks every container on the host: when there's a new image, it pulls it, recreates the container and deletes the old image. It reports to Telegram only when something was updated or failed.
+
+### Force a run
+
+```sh
+curl -X POST -H "Authorization: Bearer <token>" "https://watchtower.nufi.com.co/v1/update?async=true"
+```
+
+- `<token>` is the value of `WATCHTOWER_HTTP_API_TOKEN` in the stack's environment variables.
+- `async=true` makes it answer `202` right away. Without it, the response is cut off if the run updates Nginx Proxy Manager, which proxies the request.
+- To update a single container: `?async=true&container=fondi`.
+- The domain only resolves from the LAN or the VPN.

@@ -47,16 +47,16 @@
 ## How do I…
 
 ### Change a stack
-Edit its `docker-compose.yml`, commit and push to `master`, then redeploy the stack in Portainer. Stacks don't redeploy on their own when the repo changes.
+Edit its `docker-compose.yml`, commit and push to `master`, then redeploy it as shown in [Deploy a stack](docs/SETUP.md#deploy-a-stack).
 
 ### Add a new stack
 Create a folder with a `docker-compose.yml` that follows the rules in [CLAUDE.md](CLAUDE.md), push it, and deploy it from Portainer as shown in [Deploy a stack](docs/SETUP.md#deploy-a-stack).
 
 ### Update images now
-Watchtower runs every night at 02:00. To force a run, call its HTTP API as shown in [watchtower/README.md](watchtower/README.md).
+Watchtower updates them every night. To force a run, call its HTTP API as shown in [Force a run](docs/SCHEDULE.md#force-a-run).
 
 ### Change Portainer itself
-Edit [portainer/docker-compose.yml](portainer/docker-compose.yml), copy it to `~/infra/portainer/` on the server and run `docker compose up -d` there. Portainer doesn't manage itself.
+Portainer doesn't manage itself: edit [portainer/docker-compose.yml](portainer/docker-compose.yml) and apply it by hand as in [Portainer and stacks](docs/SETUP.md#portainer-and-stacks).
 
 ## Running
 
@@ -81,15 +81,14 @@ To rebuild the server from scratch, follow [docs/SETUP.md](docs/SETUP.md).
 
 ## Configuration
 
-Stacks that need secrets ship an `example.env`. Copy it to `stack.env` in the same folder (gitignored), fill in the real values and load it in Portainer when deploying the stack, as shown in [Deploy a stack](docs/SETUP.md#deploy-a-stack).
+Stacks that need secrets ship an `example.env`. How to fill it in and load it is in [Deploy a stack](docs/SETUP.md#deploy-a-stack).
 
 ## Documentation
 
 | Doc | Read it when |
 |---|---|
 | [Setup](docs/SETUP.md) | You're rebuilding the server or changing host config outside Docker |
-| [Scheduled tasks](docs/SCHEDULE.md) | You want to know what runs on its own and when |
-| [Watchtower](watchtower/README.md) | You want to force an image update |
+| [Scheduled tasks](docs/SCHEDULE.md) | You want to know what runs on its own and when, or force an image update |
 | [CLAUDE.md](CLAUDE.md) | You're writing or reviewing a `docker-compose.yml` |
 
 ## Security

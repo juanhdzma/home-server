@@ -1,10 +1,4 @@
-.env
-stack.env
+*.env
+!example.env
 pendiente.md
 .DS_Store
-
-node_modules/
-
-*.db
-*.xlsx
-portainer-api.env

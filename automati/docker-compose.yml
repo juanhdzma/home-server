@@ -14,7 +14,6 @@ services:
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:?TELEGRAM_BOT_TOKEN is required}
       TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:?TELEGRAM_CHAT_ID is required}
       TV_HOST: ${TV_HOST:?TV_HOST is required}
-      DB_PATH: /data/automati.db
     volumes:
       - db:/data
     networks:
