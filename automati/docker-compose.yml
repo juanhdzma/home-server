@@ -3,6 +3,10 @@ services:
     image: ghcr.io/juanhdzma/automati:latest
     container_name: automati
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     environment:
       TUYA_KEY_FAN: ${TUYA_KEY_FAN:?TUYA_KEY_FAN is required}
       TUYA_KEY_LIGHT: ${TUYA_KEY_LIGHT:?TUYA_KEY_LIGHT is required}

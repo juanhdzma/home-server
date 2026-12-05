@@ -3,6 +3,10 @@ services:
     image: ghcr.io/juanhdzma/fondi:latest
     container_name: fondi
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     environment:
       - ADMIN_PASSWORD=${ADMIN_PASSWORD:?ADMIN_PASSWORD is required}
       - ALLOWED_ORIGINS=

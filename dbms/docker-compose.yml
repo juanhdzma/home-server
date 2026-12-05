@@ -3,6 +3,8 @@ services:
     container_name: libredb
     image: ghcr.io/libredb/libredb-studio:latest
     restart: unless-stopped
+    environment:
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?ADMIN_PASSWORD is required}
     volumes:
       - libredb_data:/app/data
     networks:

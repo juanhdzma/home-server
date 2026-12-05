@@ -3,6 +3,12 @@ services:
     image: ghcr.io/juanhdzma/moni:latest
     container_name: moni
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    sysctls:
+      - net.ipv4.ip_unprivileged_port_start=0
     environment:
       MONI_PASSWORD_HASH: ${MONI_PASSWORD_HASH:?MONI_PASSWORD_HASH is required}
       MONI_TRUSTED_PROXIES: 172.21.0.0/16

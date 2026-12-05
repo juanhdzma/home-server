@@ -43,6 +43,10 @@ services:
     image: cloudflare/cloudflared:latest
     container_name: cloudflared
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     command: tunnel run
     environment:
       TUNNEL_TOKEN: "${TUNNEL_TOKEN:?TUNNEL_TOKEN is required}"
