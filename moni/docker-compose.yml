@@ -5,14 +5,14 @@ services:
     restart: unless-stopped
     environment:
       MONI_PASSWORD_HASH: ${MONI_PASSWORD_HASH:?MONI_PASSWORD_HASH is required}
-      MONI_TRUSTED_PROXIES: 172.20.0.0/16
+      MONI_TRUSTED_PROXIES: 172.21.0.0/16
     volumes:
       - db:/app/backend/data
     networks:
-      - infra_proxy
+      - local_network
 
 networks:
-  infra_proxy:
+  local_network:
     external: true
 
 volumes:

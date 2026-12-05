@@ -9,10 +9,10 @@ services:
     volumes:
       - db:/data
     networks:
-      - infra_proxy
+      - local_network
 
 networks:
-  infra_proxy:
+  local_network:
     external: true
 
 volumes:

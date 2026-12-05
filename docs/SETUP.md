@@ -71,17 +71,17 @@ It only applies to containers created afterwards, so it goes before Portainer an
 Portainer is the only container that isn't deployed as a Portainer stack. Its compose file is [`portainer/docker-compose.yml`](../portainer/docker-compose.yml), and on the server it lives in `~/infra/portainer/`. The folder must be named `portainer` so Compose names the volume `portainer_data`.
 
 ```sh
-docker network create --subnet 172.20.0.0/16 infra_proxy
+docker network create --subnet 172.21.0.0/16 local_network
 mkdir -p ~/infra/portainer
 cp portainer/docker-compose.yml ~/infra/portainer/
 docker compose -f ~/infra/portainer/docker-compose.yml up -d
 ```
 
-- **`infra_proxy` is created by hand** because Portainer needs it before any stack exists. Every stack, `infra` included, declares it as external. Its subnet is fixed because `moni` trusts the proxy headers of that range.
+- **`local_network` is created by hand** because Portainer needs it before any stack exists. Every stack, `infra` included, declares it as external. Its subnet is fixed because `moni` trusts the proxy headers of that range.
 - **The image uses the `alpine` tag** because the default one has no shell or `wget` for the healthcheck.
 - **Nginx Proxy Manager reaches it by name** (`portainer:9000`). Only `9443` is published, as direct access that doesn't depend on the proxy.
 
-Then deploy every other folder as a stack, one by one. Start with `infra`: it creates the `vpn_wg` network that `vpn` uses as external.
+Then deploy every other folder as a stack, one by one. Start with `infra`: it creates the `vpn_wg` network that `vpn` uses as external, and the `public_network` that public apps use.
 
 ### Deploy a stack
 
@@ -99,9 +99,15 @@ Then deploy every other folder as a stack, one by one. Start with `infra`: it cr
    | Environment variables | **Load variables from .env file** and pick that folder's `stack.env` |
 
 3. **Deploy the stack.** Images come from Docker Hub or `ghcr.io/juanhdzma`, and all of them are public, so no registry credentials are needed.
-4. If it has a web UI, add a proxy host in Nginx Proxy Manager: the domain, scheme `http`, and as forward host the `container_name` with its internal port (e.g. `fondi`, `8000`). Stacks on `infra_proxy` are reached by name.
+4. If it has a web UI, add a proxy host in Nginx Proxy Manager: the domain, scheme `http`, and as forward host the `container_name` with its internal port (e.g. `fondi`, `8000`). Stacks on `local_network` are reached by name.
 
 To change a stack later, push the change and use **Pull and redeploy** in Portainer. Its environment variables stay as they were.
+
+The Nginx Proxy Manager admin panel listens only on the server's loopback. It's normally reached at `https://proxy.nufi.com.co`; for the first access on a new server, or if that proxy host breaks, open a tunnel from your machine and go to `http://localhost:8181`:
+
+```sh
+ssh -L 8181:localhost:81 juanhdzma@192.168.78.250
+```
 
 ## Firewall
 
@@ -117,7 +123,7 @@ sudo ufw logging off
 
 - **Logging is off** because LAN multicast produces about 140 `UFW BLOCK` lines an hour and eats the journald cap.
 - **Ports published by Docker skip UFW**, and so does Pi-hole's macvlan DNS, when traffic comes from the LAN, the VPN or another Docker network. That's why `80`, `443`, `9443` and the rest need no rule.
-- **The exception is a container calling the host IP** on a port published by another container on its same network: Docker doesn't apply the DNAT and the packet reaches UFW, where it's dropped. Containers on `infra_proxy` call each other by `container_name` instead.
+- **The exception is a container calling the host IP** on a port published by another container on its same network: Docker doesn't apply the DNAT and the packet reaches UFW, where it's dropped. Containers on `local_network` call each other by `container_name` instead.
 
 ## Key-only SSH
 

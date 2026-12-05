@@ -10,7 +10,7 @@ Repo de infra: un folder por stack, cada uno con su `docker-compose.yml` para de
 ## Docker Compose
 
 - Cada service debe declarar un `container_name` explícito.
-- Cada service debe conectarse a la network externa `infra_proxy`, excepto los que usan `network_mode: host`.
+- Cada service debe conectarse a la network externa `local_network`, excepto los que usan `network_mode: host` y los que se publican a internet, que van solo en `public_network` junto con `cloudflared`.
 - Cada service debe tener un healthcheck. Si la imagen ya trae `HEALTHCHECK`, no se repite en el compose; si no, se declara bajo `healthcheck:` con un comando que exista dentro de la imagen.
 - Los datos persistentes deben usar named volumes declarados bajo `volumes:` sin `name:`. Prefiere el nombre lógico más corto que siga siendo claro, sin repetir el contexto que Compose ya agrega con el prefijo del stack.
 - Cada stack que use variables de entorno debe incluir un `example.env` versionado con valores de ejemplo y un `stack.env` ignorado con los valores reales de deploy.
@@ -20,7 +20,9 @@ Repo de infra: un folder por stack, cada uno con su `docker-compose.yml` para de
 
 Solo se publica por el Cloudflare Tunnel `home-server`; el router no abre `80` ni `443`.
 
-1. El stack debe estar desplegado y conectado a `infra_proxy`. No necesita `ports:`, proxy host en Nginx Proxy Manager ni certificado.
+Lo público vive aislado en `public_network`, que crea el stack `infra`. `cloudflared` solo está ahí, así que una app pública comprometida no alcanza por nombre a los containers de `local_network` (paneles de administración, automati, apps privadas). El aislamiento tiene límites: las apps públicas se ven entre sí y pueden llegar a la LAN y a los puertos publicados del server.
+
+1. El stack debe estar desplegado y conectado solo a `public_network`, declarada como externa. No necesita `ports:`, proxy host en Nginx Proxy Manager ni certificado.
 2. La app debe tener su propio login o una policy de Cloudflare Access: la ruta queda abierta a cualquiera. Los paneles de administración y automati no se publican.
 3. Si el hostname ya tiene un registro DNS en Cloudflare, bórralo.
 4. En Cloudflare: **Networking > Tunnels > home-server > Routes > Add route > Published application**.
@@ -40,7 +42,7 @@ No hace falta redesplegar `infra`. Para quitar una app de internet, borra su rut
 
 Las apps privadas pasan por Nginx Proxy Manager y no se agregan al tunnel.
 
-1. El stack debe estar desplegado y conectado a `infra_proxy`. No necesita `ports:`.
+1. El stack debe estar desplegado y conectado a `local_network`. No necesita `ports:`.
 2. En Cloudflare, en el DNS de `nufi.com.co`, crea un registro:
 
    | Campo | Valor |

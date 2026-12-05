@@ -4,11 +4,11 @@ services:
     container_name: beszel
     restart: unless-stopped
     ports:
-      - "8090:8090"
+      - "127.0.0.1:8090:8090"
     volumes:
       - beszel:/beszel_data
     networks:
-      - infra_proxy
+      - local_network
     healthcheck:
       test: ['CMD', '/beszel', 'health', '--url', 'http://localhost:8090']
       interval: 120s
@@ -24,16 +24,16 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - beszel_agent:/var/lib/beszel-agent
     environment:
-      LISTEN: 45876
+      LISTEN: 127.0.0.1:45876
       KEY: ${BESZEL_AGENT_KEY:?BESZEL_AGENT_KEY is required}
       TOKEN: ${BESZEL_AGENT_TOKEN:?BESZEL_AGENT_TOKEN is required}
-      HUB_URL: http://192.168.78.250:8090
+      HUB_URL: http://localhost:8090
     healthcheck:
       test: ['CMD', '/agent', 'health']
       interval: 120s
 
 networks:
-  infra_proxy:
+  local_network:
     external: true
 
 volumes:

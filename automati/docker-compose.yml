@@ -14,7 +14,7 @@ services:
     volumes:
       - db:/data
     networks:
-      - infra_proxy
+      - local_network
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
       interval: 30s
@@ -23,7 +23,7 @@ services:
       start_period: 10s
 
 networks:
-  infra_proxy:
+  local_network:
     external: true
 
 volumes:

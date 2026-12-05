@@ -97,5 +97,5 @@ Stacks that need secrets ship an `example.env`. Copy it to `stack.env` in the sa
 Built for a trusted home network, not the public internet.
 
 - **Only WireGuard needs an open port.** The router only has to forward `51820/udp`. Private domains resolve to a private IP, so they only work from the LAN or the VPN.
-- **Public apps go through a Cloudflare Tunnel.** Only the hostnames declared in the tunnel are reachable, as described in [Public apps](docs/SETUP.md#public-apps).
+- **Public apps go through a Cloudflare Tunnel.** Only the hostnames declared in the tunnel are reachable, and public apps run on their own network, apart from everything private, as described in [Public apps](docs/SETUP.md#public-apps).
 - **Secrets never reach the repo.** They live in `stack.env` (gitignored) and in each stack's environment variables in Portainer.

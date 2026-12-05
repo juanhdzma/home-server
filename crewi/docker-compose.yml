@@ -4,8 +4,8 @@ services:
     container_name: crewi
     restart: unless-stopped
     networks:
-      - infra_proxy
+      - public_network
 
 networks:
-  infra_proxy:
+  public_network:
     external: true
