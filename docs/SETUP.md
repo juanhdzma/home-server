@@ -1,6 +1,6 @@
 # Setup
 
-How to rebuild the server from scratch on a clean Ubuntu Server 24.04. Everything that lives in a `docker-compose.yml` is deployed by Portainer; this doc covers the rest.
+How to rebuild the server from scratch on a clean Ubuntu Server 24.04. Everything that lives in a `docker-compose.yml` is deployed by Portainer; this doc covers the rest. It rebuilds the setup, not the data: nothing here restores the contents of the Docker volumes.
 
 Run the steps in order. Each section explains what the block does, then gives the commands.
 
@@ -9,13 +9,14 @@ Run the steps in order. Each section explains what the block does, then gives th
 2. [Docker](#docker)
 3. [Docker log rotation](#docker-log-rotation)
 4. [Portainer and stacks](#portainer-and-stacks)
-5. [Firewall](#firewall)
-6. [Key-only SSH](#key-only-ssh)
-7. [Disabled services](#disabled-services)
-8. [journald size cap](#journald-size-cap)
-9. [Scheduled tasks](SCHEDULE.md)
-10. [Router](#router)
-11. [Public apps](#public-apps)
+5. [Configure the apps](#configure-the-apps)
+6. [Firewall](#firewall)
+7. [Key-only SSH](#key-only-ssh)
+8. [Disabled services](#disabled-services)
+9. [journald size cap](#journald-size-cap)
+10. [Scheduled tasks](SCHEDULE.md)
+11. [Router](#router)
+12. [Public apps](#public-apps)
 
 ## Adapting to your network
 
@@ -64,9 +65,12 @@ sudo netplan apply
 From the Ubuntu repositories.
 
 ```sh
-sudo apt install docker.io docker-compose-v2
+sudo apt update
+sudo apt install docker.io docker-compose-v2 git
 sudo usermod -aG docker $USER
 ```
+
+Log out and back in so the `docker` group applies.
 
 ## Docker log rotation
 
@@ -89,6 +93,8 @@ It only applies to containers created afterwards, so it goes before Portainer an
 Portainer is the only container that isn't deployed as a Portainer stack. Its compose file is [`portainer/docker-compose.yml`](../portainer/docker-compose.yml), and on the server it lives in `~/infra/portainer/`. The folder must be named `portainer` so Compose names the volume `portainer_data`.
 
 ```sh
+git clone https://github.com/juanhdzma/home-server
+cd home-server
 docker network create --subnet 172.21.0.0/16 local_network
 mkdir -p ~/infra/portainer
 cp portainer/docker-compose.yml ~/infra/portainer/
@@ -103,7 +109,7 @@ Then deploy every other folder as a stack, one by one. Start with `infra`: it cr
 
 ### Deploy a stack
 
-1. If the folder has an `example.env`, copy it to `stack.env` in the same folder and fill in the real values. `stack.env` is gitignored, so it stays on your machine. Every variable is required and the deploy fails if one is missing. The `monitoring` keys come from the beszel hub in that same stack, so on a new server deploy it with the example values, create the system in beszel and redeploy with the real ones.
+1. If the folder has an `example.env`, copy it to `stack.env` in the same folder and fill in the real values. `stack.env` is gitignored, so it stays on your machine. Every variable is required and the deploy fails if one is missing. The `monitoring` keys come from its own hub: see [beszel](#beszel).
 2. In Portainer: **Stacks → Add stack → Repository**, and fill in:
 
    | Field | Value |
@@ -117,7 +123,7 @@ Then deploy every other folder as a stack, one by one. Start with `infra`: it cr
    | Environment variables | **Load variables from .env file** and pick that folder's `stack.env` |
 
 3. **Deploy the stack.** Images come from Docker Hub and GitHub Container Registry, and all of them are public, so no registry credentials are needed.
-4. If it has a web UI, add a proxy host in Nginx Proxy Manager: the domain, scheme `http`, and as forward host the `container_name` with its internal port (e.g. `fondi`, `8000`). Stacks on `local_network` are reached by name.
+4. If it needs a domain, publish it as described in [Configure the apps](#configure-the-apps) or [Public apps](#public-apps).
 
 To change a stack later, push the change and use **Pull and redeploy** in Portainer. Its environment variables stay as they were.
 
@@ -126,6 +132,46 @@ The Nginx Proxy Manager admin panel listens only on the server's loopback. It's 
 ```sh
 ssh -L 8181:localhost:81 juanhdzma@192.168.78.250
 ```
+
+## Configure the apps
+
+Portainer, Nginx Proxy Manager, wg-easy and beszel create their admin user from the web UI on first access. Do it right after deploying each one, before anyone else on the network can. Pi-hole and libredb take their password from `stack.env`.
+
+### Proxy hosts
+
+Each private web UI gets a proxy host in Nginx Proxy Manager, following [the steps in CLAUDE.md](../CLAUDE.md#publicar-una-app-privada-lan-y-vpn). Containers on `local_network` are reached by name.
+
+| Domain (`.nufi.com.co`) | Scheme | Forward host | Port |
+|---|---|---|---|
+| `proxy` | `http` | `127.0.0.1` | `81` |
+| `portainer` | `http` | `portainer` | `9000` |
+| `dns` | `https` | `dns` | `443` |
+| `router` | `https` | `192.168.78.1` | `443` |
+| `vpn` | `http` | `wg-easy` | `51821` |
+| `monitoring` | `http` | `beszel` | `8090` |
+| `watchtower` | `http` | `watchtower` | `8080` |
+| `dbms` | `http` | `libredb` | `3000` |
+| `automati` | `http` | `automati` | `8000` |
+| `fondi` | `http` | `fondi` | `8000` |
+| `moni` | `http` | `moni` | `80` |
+
+Certificates use a DNS challenge with a Cloudflare API token limited to the domain's zone, with `Zone:Read` and `DNS:Edit` (the **Edit zone DNS** template).
+
+### wg-easy
+
+In its first-run setup and settings:
+
+- **Host:** the home network's public IP, or a hostname that resolves to it. **Port:** `51820`.
+- **Client DNS:** `10.42.42.53`, which is Pi-hole, so VPN clients resolve and block like the LAN.
+- **Allowed IPs:** `0.0.0.0/0, ::/0`, so all client traffic goes through home.
+
+### beszel
+
+The `monitoring` stack is first deployed with the example values. In the beszel UI, add a system and copy its public key and token into `BESZEL_AGENT_KEY` and `BESZEL_AGENT_TOKEN`, then update the stack's variables and redeploy.
+
+### automati
+
+The TV has to be paired once, as described in [TV pairing](https://github.com/juanhdzma/automati/blob/master/docs/DEPLOYMENT.md#tv-pairing).
 
 ## Firewall
 
