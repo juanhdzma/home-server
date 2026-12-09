@@ -27,12 +27,35 @@ escape_html() {
   sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g'
 }
 
+is_report_day() {
+  [ "${REPORT:-}" = 1 ] || [ "$(TZ=America/Bogota date +%u)" = 7 ]
+}
+
+report() {
+  local mark=$1 usage
+  usage=$(restic stats --mode raw-data --json 2>/dev/null | python3 -c '
+import json, sys
+stats = json.load(sys.stdin)
+size = float(stats["total_size"])
+for unit in ("B", "KB", "MB", "GB"):
+    if size < 1000 or unit == "GB":
+        break
+    size /= 1000
+snapshots = stats["snapshots_count"]
+print(f"{size:.1f} {unit} used · {snapshots} snapshots")
+') || usage="Usage unavailable"
+  notify "$(printf '💾 <b>Backup on home-server</b>\n<code>%s</code>\n\n%s %s' "$(now)" "$mark" "$usage")"
+}
+
 on_error() {
   local line=$1 command=$2 detail
   sleep 1
   detail=$(tail -n 6 "$ERROR_LOG" | escape_html | cut -c1-300)
   notify "$(printf '💾 <b>Backup on home-server</b>\n<code>%s</code>\n\n🔴 Failed on line %s\n<pre>$ %s\n%s</pre>' \
     "$(now)" "$line" "$(escape_html <<<"$command")" "$detail")"
+  if is_report_day; then
+    report "⚠️" || true
+  fi
 }
 
 cleanup() {
@@ -80,17 +103,6 @@ restic backup "$STAGING" --tag nightly --host home-server --quiet
 restic forget --keep-daily 7 --keep-weekly 4 --keep-monthly 6 --prune --quiet
 restic check --quiet
 
-if [ "${REPORT:-}" = 1 ] || [ "$(TZ=America/Bogota date +%u)" = 7 ]; then
-  usage=$(restic stats --mode raw-data --json | python3 -c '
-import json, sys
-stats = json.load(sys.stdin)
-size = float(stats["total_size"])
-for unit in ("B", "KB", "MB", "GB"):
-    if size < 1000 or unit == "GB":
-        break
-    size /= 1000
-snapshots = stats["snapshots_count"]
-print(f"{size:.1f} {unit} used · {snapshots} snapshots")
-')
-  notify "$(printf '💾 <b>Backup on home-server</b>\n<code>%s</code>\n\n🟢 %s' "$(now)" "$usage")"
+if is_report_day; then
+  report "🟢"
 fi
