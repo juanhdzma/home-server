@@ -3,6 +3,8 @@ services:
     image: nickfedor/watchtower:latest
     container_name: watchtower
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     environment:
       TZ: "America/Bogota"
       WATCHTOWER_SCHEDULE: "0 0 1 * * *"

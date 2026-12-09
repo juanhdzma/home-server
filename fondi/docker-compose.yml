@@ -8,8 +8,8 @@ services:
     cap_drop:
       - ALL
     environment:
-      - ADMIN_PASSWORD=${ADMIN_PASSWORD:?ADMIN_PASSWORD is required}
-      - ALLOWED_ORIGINS=
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?ADMIN_PASSWORD is required}
+      ALLOWED_ORIGINS: ""
     volumes:
       - db:/data
     networks:

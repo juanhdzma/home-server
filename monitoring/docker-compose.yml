@@ -3,6 +3,8 @@ services:
     image: henrygd/beszel:latest
     container_name: beszel
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     ports:
       - "127.0.0.1:8090:8090"
     volumes:
@@ -19,15 +21,17 @@ services:
     image: henrygd/beszel-agent:latest
     container_name: beszel-agent
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     network_mode: host
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock:ro
-      - beszel_agent:/var/lib/beszel-agent
     environment:
       LISTEN: 127.0.0.1:45876
       KEY: ${BESZEL_AGENT_KEY:?BESZEL_AGENT_KEY is required}
       TOKEN: ${BESZEL_AGENT_TOKEN:?BESZEL_AGENT_TOKEN is required}
       HUB_URL: http://localhost:8090
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - beszel_agent:/var/lib/beszel-agent
     healthcheck:
       test: ['CMD', '/agent', 'health']
       interval: 120s

@@ -9,10 +9,12 @@ Repo de infra: un folder por stack, cada uno con su `docker-compose.yml` para de
 
 ## Docker Compose
 
+- El orden de las keys y el formato de cada service siguen [docs/TEMPLATE.md](docs/TEMPLATE.md).
 - Cada service debe declarar un `container_name` explícito.
 - Cada service debe conectarse a la network externa `local_network`, excepto los que usan `network_mode: host` y los que se publican a internet, que van solo en `public_network` junto con `cloudflared`.
 - Cada service debe tener un healthcheck. Si la imagen ya trae `HEALTHCHECK`, no se repite en el compose; si no, se declara bajo `healthcheck:` con un comando que exista dentro de la imagen.
-- Las apps propias, `cloudflared` y todo service publicado a internet declaran `security_opt: [no-new-privileges:true]` y `cap_drop: [ALL]`. Si la app escucha en un puerto menor a 1024 sin ser root, se agrega el sysctl `net.ipv4.ip_unprivileged_port_start=0` en vez de devolver capabilities.
+- Todo service declara `security_opt: [no-new-privileges:true]`.
+- Las apps propias, `cloudflared` y todo service publicado a internet declaran además `cap_drop: [ALL]`. Si la app escucha en un puerto menor a 1024 sin ser root, se agrega el sysctl `net.ipv4.ip_unprivileged_port_start=0` en vez de devolver capabilities.
 - Los datos persistentes deben usar named volumes declarados bajo `volumes:` sin `name:`. Prefiere el nombre lógico más corto que siga siendo claro, sin repetir el contexto que Compose ya agrega con el prefijo del stack.
 - Cada stack que use variables de entorno debe incluir un `example.env` versionado con valores de ejemplo y un `stack.env` ignorado con los valores reales de deploy.
 - Toda variable presente en `stack.env` es obligatoria en el compose: se declara como `${VAR:?VAR is required}`, sin defaults vacíos, para que el deploy falle si falta.
