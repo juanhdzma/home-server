@@ -11,9 +11,10 @@ STAGING=/var/tmp/home-backup
 ERROR_LOG=$(mktemp)
 exec 2> >(tee "$ERROR_LOG" >&2)
 STOPPED_FOR_COPY=portainer
+TIMEZONE=America/Bogota
 
 now() {
-  TZ=America/Bogota date '+%Y-%m-%d %H:%M'
+  TZ=$TIMEZONE date '+%Y-%m-%d %H:%M'
 }
 
 notify() {
@@ -28,7 +29,7 @@ escape_html() {
 }
 
 is_report_day() {
-  [ "${REPORT:-}" = 1 ] || [ "$(TZ=America/Bogota date +%u)" = 7 ]
+  [ "${REPORT:-}" = 1 ] || [ "$(TZ=$TIMEZONE date +%u)" = 7 ]
 }
 
 report() {
@@ -64,7 +65,7 @@ advice_for() {
   case "$1" in
     *"dial tcp"*|*"no such host"*|*timeout*|*"connection refused"*|*"i/o timeout"*)
       echo "No hubo conexión con R2. Revisa el internet; si se repite varias noches, revisa el token." ;;
-    *"access denied"*|*403*|*forbidden*|*invalidaccesskeyid*|*signature*)
+    *"access denied"*|*unauthorized*|*forbidden*|*invalidaccesskeyid*|*signature*)
       echo "R2 rechazó las claves. Revisa que el token no esté vencido o borrado y que tu IP no haya cambiado." ;;
     *"wrong password"*|*"no key found"*)
       echo "La clave de restic no coincide con la del repositorio." ;;
@@ -78,7 +79,8 @@ advice_for() {
 }
 
 on_error() {
-  local line=$1 command=$2 lines reason context step advice
+  local command=$1 lines reason context step advice
+  # tee copies stderr asynchronously; give it a moment to flush the last error lines
   sleep 1
   lines=$(grep -v '^$' "$ERROR_LOG" | tail -n 6 || true)
   reason=$(tail -n 1 <<<"$lines" | escape_html | cut -c1-200)
@@ -96,7 +98,7 @@ cleanup() {
   docker start "$STOPPED_FOR_COPY" >/dev/null 2>&1 || true
   rm -rf "$STAGING" "$ERROR_LOG"
 }
-trap 'on_error "$LINENO" "$BASH_COMMAND"' ERR
+trap 'on_error "$BASH_COMMAND"' ERR
 trap cleanup EXIT
 
 is_sqlite() {

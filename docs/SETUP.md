@@ -30,7 +30,7 @@ The repo describes one specific home network. To replicate it, fork the repo and
 | `192.168.78.251` | Pi-hole's own IP on the LAN | `infra/docker-compose.yml`, this doc |
 | `192.168.78.2`, `.3`, `.4`, `.25` | Reserved IPs of the devices automati controls | The router |
 | `enp1s0` | Server network interface | `infra/docker-compose.yml`, this doc |
-| `America/Bogota` | Timezone | `infra` and `watchtower` compose files, [SCHEDULE.md](SCHEDULE.md) |
+| `America/Bogota` | Timezone | `infra` and `watchtower` compose files, `backup/home-backup.sh`, [SCHEDULE.md](SCHEDULE.md) |
 | `nufi.com.co` | Domain, managed in Cloudflare | Proxy hosts, tunnel routes, the docs |
 | `juanhdzma` | Server user and GitHub account | SSH commands, repository URL |
 
