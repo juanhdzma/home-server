@@ -10,9 +10,14 @@ EXCLUDE_VOLUMES=" ${EXCLUDE_VOLUMES:-} "
 STAGING=/var/tmp/home-backup
 STOPPED_FOR_COPY=portainer
 
+now() {
+  TZ=America/Bogota date '+%Y-%m-%d %H:%M'
+}
+
 notify() {
   curl -fsS -m 20 "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
     --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" \
+    --data-urlencode "parse_mode=HTML" \
     --data-urlencode "text=$1" >/dev/null || true
 }
 
@@ -20,7 +25,7 @@ cleanup() {
   docker start "$STOPPED_FOR_COPY" >/dev/null 2>&1 || true
   rm -rf "$STAGING"
 }
-trap 'notify "Backup failed on home-server (line $LINENO)"' ERR
+trap 'notify "$(printf "🔴 <b>Backup failed on home-server</b> · <code>line %s</code>\n<code>%s</code>" "$LINENO" "$(now)")"' ERR
 trap cleanup EXIT
 
 is_sqlite() {
@@ -62,9 +67,10 @@ restic forget --keep-daily 7 --keep-weekly 4 --keep-monthly 6 --prune --quiet
 restic check --quiet
 
 snapshot=$(grep -o 'snapshot [0-9a-f]* saved' <<<"$report" | cut -d' ' -f2 || true)
-files=$(grep '^Files:' <<<"$report" | sed 's/^Files: *//' || true)
+files=$(grep '^Files:' <<<"$report" | sed 's/^Files: *//' | tr -s ' ' || true)
 added=$(grep '^Added to the repository' <<<"$report" | sed 's/^Added to the repository: *//' || true)
 size=$(restic stats --mode raw-data | awk '/Total Size/ {print $3, $4}')
 snapshots=$(restic snapshots --compact | tail -1)
 
-notify "$(printf 'Backup OK on home-server\nSnapshot %s\nFiles: %s\nAdded: %s\nRepository: %s in %s' "$snapshot" "$files" "$added" "$size" "$snapshots")"
+notify "$(printf '📦 <b>Backup on home-server</b>\n<code>%s</code>\n\n🟢 <b>%s</b> · <code>%s</code>\nAdded <code>%s</code> · Repository <code>%s</code> in %s\nTook %s s' \
+  "$(now)" "$snapshot" "$files" "$added" "$size" "$snapshots" "$SECONDS")"
