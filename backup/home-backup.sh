@@ -8,6 +8,8 @@ export RESTIC_CACHE_DIR=/var/cache/restic
 VOLUMES_DIR="${VOLUMES_DIR:-/var/lib/docker/volumes}"
 EXCLUDE_VOLUMES=" ${EXCLUDE_VOLUMES:-} "
 STAGING=/var/tmp/home-backup
+ERROR_LOG=$(mktemp)
+exec 2> >(tee "$ERROR_LOG" >&2)
 STOPPED_FOR_COPY=portainer
 
 now() {
@@ -21,11 +23,23 @@ notify() {
     --data-urlencode "text=$1" >/dev/null || true
 }
 
+escape_html() {
+  sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g'
+}
+
+on_error() {
+  local line=$1 command=$2 detail
+  sleep 1
+  detail=$(tail -n 6 "$ERROR_LOG" | escape_html | cut -c1-300)
+  notify "$(printf '💾 <b>Backup on home-server</b>\n<code>%s</code>\n\n🔴 <b>Failed</b> · <code>line %s</code>\n<code>%s</code>\n<pre>%s</pre>' \
+    "$(now)" "$line" "$(escape_html <<<"$command")" "$detail")"
+}
+
 cleanup() {
   docker start "$STOPPED_FOR_COPY" >/dev/null 2>&1 || true
-  rm -rf "$STAGING"
+  rm -rf "$STAGING" "$ERROR_LOG"
 }
-trap 'notify "$(printf "🔴 <b>Backup failed on home-server</b> · <code>line %s</code>\n<code>%s</code>" "$LINENO" "$(now)")"' ERR
+trap 'on_error "$LINENO" "$BASH_COMMAND"' ERR
 trap cleanup EXIT
 
 is_sqlite() {
@@ -72,5 +86,5 @@ added=$(grep '^Added to the repository' <<<"$report" | sed 's/^Added to the repo
 size=$(restic stats --mode raw-data | awk '/Total Size/ {print $3, $4}')
 snapshots=$(restic snapshots --compact | tail -1)
 
-notify "$(printf '📦 <b>Backup on home-server</b>\n<code>%s</code>\n\n🟢 <b>%s</b> · <code>%s</code>\nAdded <code>%s</code> · Repository <code>%s</code> in %s\nTook %s s' \
+notify "$(printf '💾 <b>Backup on home-server</b>\n<code>%s</code>\n\n🟢 <b>%s</b> · <code>%s</code>\nAdded <code>%s</code> · Repository <code>%s</code> in %s\nTook %s s' \
   "$(now)" "$snapshot" "$files" "$added" "$size" "$snapshots" "$SECONDS")"
