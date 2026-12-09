@@ -1,5 +1,5 @@
 services:
-  libredb-studio:
+  libredb:
     image: ghcr.io/libredb/libredb-studio:latest
     container_name: libredb
     restart: unless-stopped
