@@ -81,7 +81,16 @@ restic forget --keep-daily 7 --keep-weekly 4 --keep-monthly 6 --prune --quiet
 restic check --quiet
 
 if [ "${REPORT:-}" = 1 ] || [ "$(TZ=America/Bogota date +%u)" = 7 ]; then
-  size=$(restic stats --mode raw-data | awk '/Total Size/ {print $3, $4}')
-  snapshots=$(restic snapshots --compact | tail -1)
-  notify "$(printf '💾 <b>Backup on home-server</b>\n<code>%s</code>\n\n🟢 %s used · %s' "$(now)" "$size" "$snapshots")"
+  usage=$(restic stats --mode raw-data --json | python3 -c '
+import json, sys
+stats = json.load(sys.stdin)
+size = float(stats["total_size"])
+for unit in ("B", "KB", "MB", "GB"):
+    if size < 1000 or unit == "GB":
+        break
+    size /= 1000
+snapshots = stats["snapshots_count"]
+print(f"{size:.1f} {unit} used · {snapshots} snapshots")
+')
+  notify "$(printf '💾 <b>Backup on home-server</b>\n<code>%s</code>\n\n🟢 %s' "$(now)" "$usage")"
 fi
