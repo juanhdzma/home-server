@@ -246,7 +246,11 @@ sudo systemctl start home-backup.service
 sudo systemctl enable --now home-backup.timer
 ```
 
-To restore a volume, stop its stack in Portainer, restore the snapshot into a temporary folder and copy the volume back:
+To change the backup, edit the files in [`backup/`](../backup) and reinstall them with the same `install` commands (plus `sudo systemctl daemon-reload` if the timer changed). Retention is in `home-backup.sh`, the schedule in `home-backup.timer`, and the credentials and `EXCLUDE_VOLUMES` in `/etc/home-backup.env`.
+
+To see what is stored, run these through `sudo bash -c 'set -a; source /etc/home-backup.env; ...'`: `restic snapshots`, `restic ls latest <path>`, `restic find <file>` and `restic dump latest <path>`.
+
+To restore a volume, stop its stack in Portainer, restore a snapshot into a temporary folder and copy the volume back. Use `latest` or the ID of an older snapshot from `restic snapshots`:
 
 ```sh
 sudo bash -c 'set -a; source /etc/home-backup.env; restic snapshots; restic restore latest --target /var/tmp/restore'
@@ -255,6 +259,8 @@ sudo rm -rf /var/tmp/restore
 ```
 
 Then start the stack again. A restore is worth testing on a copy before you need it.
+
+On a new server, create `/etc/home-backup.env` with the R2 keys and the restic password first. The R2 token only accepts the home network's public IP, so edit its IP filter in Cloudflare if you restore from somewhere else.
 
 ## Router
 
