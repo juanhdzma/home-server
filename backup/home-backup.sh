@@ -32,7 +32,7 @@ is_report_day() {
 }
 
 report() {
-  local mark=$1 usage
+  local usage
   usage=$(restic stats --mode raw-data --json 2>/dev/null | python3 -c '
 import json, sys
 stats = json.load(sys.stdin)
@@ -44,7 +44,7 @@ for unit in ("B", "KB", "MB", "GB"):
 snapshots = stats["snapshots_count"]
 print(f"{size:.1f} {unit} used · {snapshots} snapshots")
 ') || usage="Usage unavailable"
-  notify "$(printf '💾 <b>Backup on home-server</b>\n<code>%s</code>\n\n%s %s' "$(now)" "$mark" "$usage")"
+  notify "$(printf '💾 <b>Backup on home-server</b>\n<code>%s</code>\n\n📊 %s' "$(now)" "$usage")"
 }
 
 on_error() {
@@ -54,7 +54,7 @@ on_error() {
   notify "$(printf '💾 <b>Backup on home-server</b>\n<code>%s</code>\n\n🔴 Failed on line %s\n<pre>$ %s\n%s</pre>' \
     "$(now)" "$line" "$(escape_html <<<"$command")" "$detail")"
   if is_report_day; then
-    report "⚠️" || true
+    report || true
   fi
 }
 
@@ -104,5 +104,5 @@ restic forget --keep-daily 7 --keep-weekly 4 --keep-monthly 6 --prune --quiet
 restic check --quiet
 
 if is_report_day; then
-  report "🟢"
+  report
 fi
