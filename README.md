@@ -89,7 +89,7 @@ Stacks that need secrets ship an `example.env`. How to fill it in and load it is
 | Doc | Read it when |
 |---|---|
 | [Setup](docs/SETUP.md) | You're rebuilding the server or changing host config outside Docker |
-| [Scheduled tasks](docs/SCHEDULE.md) | You want to know what runs on its own and when, or force an image update |
+| [Scheduled tasks](docs/SCHEDULE.md) | You want to know what runs on its own and when, or need to install, change or restore the backup, or force an image update |
 | [CLAUDE.md](CLAUDE.md) | You're writing or reviewing a `docker-compose.yml` |
 | [Compose template](docs/TEMPLATE.md) | You're adding a service and want the key order and format to match the rest |
 
