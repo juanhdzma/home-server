@@ -57,6 +57,14 @@ for source in "$VOLUMES_DIR"/*/_data; do
   fi
 done
 
-restic backup "$STAGING" --tag nightly --host home-server --quiet
+report=$(restic backup "$STAGING" --tag nightly --host home-server)
 restic forget --keep-daily 7 --keep-weekly 4 --keep-monthly 6 --prune --quiet
 restic check --quiet
+
+snapshot=$(grep -o 'snapshot [0-9a-f]* saved' <<<"$report" | cut -d' ' -f2 || true)
+files=$(grep '^Files:' <<<"$report" | sed 's/^Files: *//' || true)
+added=$(grep '^Added to the repository' <<<"$report" | sed 's/^Added to the repository: *//' || true)
+size=$(restic stats --mode raw-data | awk '/Total Size/ {print $3, $4}')
+snapshots=$(restic snapshots --compact | tail -1)
+
+notify "$(printf 'Backup OK on home-server\nSnapshot %s\nFiles: %s\nAdded: %s\nRepository: %s in %s' "$snapshot" "$files" "$added" "$size" "$snapshots")"

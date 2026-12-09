@@ -226,7 +226,7 @@ sudo systemctl restart systemd-journald
 
 ## Backups
 
-Every night at 00:30 Colombia time, an encrypted copy of every Docker volume goes to a Cloudflare R2 bucket with restic. It keeps 7 daily, 4 weekly and 6 monthly snapshots, and a failure reaches Telegram. The files are in [`backup/`](../backup).
+Every night at 00:30 Colombia time, an encrypted copy of every Docker volume goes to a Cloudflare R2 bucket with restic. It keeps 7 daily, 4 weekly and 6 monthly snapshots, and Telegram gets a summary after every run: the snapshot, how many files changed, how much was added and the repository size. A failure is reported there too. The files are in [`backup/`](../backup).
 
 - **Left out:** Pi-hole's query history and the old gravity copy, which are large and regenerate on their own. To leave a whole volume out, add its name to `EXCLUDE_VOLUMES` in `/etc/home-backup.env`, separated by spaces.
 - **Consistent copies:** SQLite databases are copied with `sqlite3 .backup` while the apps run. Portainer is stopped for a few seconds, because its database isn't SQLite.
