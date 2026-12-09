@@ -42,19 +42,51 @@ for unit in ("B", "KB", "MB", "GB"):
         break
     size /= 1000
 snapshots = stats["snapshots_count"]
-print(f"{size:.1f} {unit} used · {snapshots} snapshots")
-') || usage="Usage unavailable"
-  notify "$(printf '💾 <b>Backup on home-server</b>\n<code>%s</code>\n\n📊 %s' "$(now)" "$usage")"
+print(f"{size:.1f} {unit} en uso · {snapshots} snapshots")
+') || usage="No pude leer el uso"
+  notify "$(printf '💾 <b>Backup en home-server</b>\n<code>%s</code>\n\n📊 %s' "$(now)" "$usage")"
+}
+
+step_of() {
+  case "$1" in
+    "restic backup"*) echo "subir la copia a R2" ;;
+    "restic forget"*) echo "borrar copias viejas" ;;
+    "restic check"*) echo "verificar la copia" ;;
+    "restic stats"*|"restic snapshots"*) echo "leer el uso" ;;
+    rsync*) echo "copiar los volúmenes" ;;
+    sqlite3*) echo "copiar una base de datos" ;;
+    "docker stop"*|"docker start"*) echo "reiniciar Portainer" ;;
+    *) echo "ejecutar un paso del script" ;;
+  esac
+}
+
+advice_for() {
+  case "$1" in
+    *"dial tcp"*|*"no such host"*|*timeout*|*"connection refused"*|*"i/o timeout"*)
+      echo "No hubo conexión con R2. Revisa el internet; si se repite varias noches, revisa el token." ;;
+    *"access denied"*|*403*|*forbidden*|*invalidaccesskeyid*|*signature*)
+      echo "R2 rechazó las claves. Revisa que el token no esté vencido o borrado y que tu IP no haya cambiado." ;;
+    *"wrong password"*|*"no key found"*)
+      echo "La clave de restic no coincide con la del repositorio." ;;
+    *"no space left"*)
+      echo "El disco del server está lleno." ;;
+    *damaged*|*"contains errors"*|*"ciphertext verification"*)
+      echo "El repositorio tiene datos dañados. Hay que revisarlo con restic check." ;;
+    *)
+      echo "Error inesperado. Revisa el detalle de abajo." ;;
+  esac
 }
 
 on_error() {
-  local line=$1 command=$2 lines reason context
+  local line=$1 command=$2 lines reason context step advice
   sleep 1
   lines=$(grep -v '^$' "$ERROR_LOG" | tail -n 6 || true)
   reason=$(tail -n 1 <<<"$lines" | escape_html | cut -c1-200)
   context=$(sed '$d' <<<"$lines" | escape_html | cut -c1-300)
-  notify "$(printf '💾 <b>Backup on home-server</b>\n<code>%s</code>\n\n🔴 Failed: %s\n<pre>$ %s%s</pre>' \
-    "$(now)" "${reason:-the command exited with an error}" "$(escape_html <<<"$command")" "${context:+$'\n'$context}")"
+  step=$(step_of "$command")
+  advice=$(advice_for "$(tr '[:upper:]' '[:lower:]' <<<"$lines")")
+  notify "$(printf '💾 <b>Backup en home-server</b>\n<code>%s</code>\n\n🔴 Falló al %s\n%s\n\n<pre>$ %s%s\n%s</pre>' \
+    "$(now)" "$step" "$advice" "$(escape_html <<<"$command")" "${context:+$'\n'$context}" "${reason:-sin mensaje de error}")"
   if is_report_day; then
     report || true
   fi
