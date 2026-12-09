@@ -48,11 +48,13 @@ print(f"{size:.1f} {unit} used · {snapshots} snapshots")
 }
 
 on_error() {
-  local line=$1 command=$2 detail
+  local line=$1 command=$2 lines reason context
   sleep 1
-  detail=$(tail -n 6 "$ERROR_LOG" | escape_html | cut -c1-300)
-  notify "$(printf '💾 <b>Backup on home-server</b>\n<code>%s</code>\n\n🔴 Failed on line %s\n<pre>$ %s\n%s</pre>' \
-    "$(now)" "$line" "$(escape_html <<<"$command")" "$detail")"
+  lines=$(grep -v '^$' "$ERROR_LOG" | tail -n 6 || true)
+  reason=$(tail -n 1 <<<"$lines" | escape_html | cut -c1-200)
+  context=$(sed '$d' <<<"$lines" | escape_html | cut -c1-300)
+  notify "$(printf '💾 <b>Backup on home-server</b>\n<code>%s</code>\n\n🔴 Failed: %s\n<pre>$ %s%s</pre>' \
+    "$(now)" "${reason:-the command exited with an error}" "$(escape_html <<<"$command")" "${context:+$'\n'$context}")"
   if is_report_day; then
     report || true
   fi
