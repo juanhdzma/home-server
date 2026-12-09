@@ -20,3 +20,7 @@ jobs:
             echo "$file"
             docker compose --env-file "$env" -f "$file" config --quiet
           done
+      - name: Lint the backup script
+        run: shellcheck -S warning backup/home-backup.sh .github/scripts/check-compose.sh
+      - name: Check the compose rules
+        run: bash .github/scripts/check-compose.sh

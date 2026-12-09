@@ -63,7 +63,7 @@ step_of() {
 
 advice_for() {
   case "$1" in
-    *"dial tcp"*|*"no such host"*|*timeout*|*"connection refused"*|*"i/o timeout"*)
+    *"dial tcp"*|*"no such host"*|*timeout*|*"connection refused"*)
       echo "No hubo conexión con R2. Revisa el internet; si se repite varias noches, revisa el token." ;;
     *"access denied"*|*unauthorized*|*forbidden*|*invalidaccesskeyid*|*signature*)
       echo "R2 rechazó las claves. Revisa que el token no esté vencido o borrado y que tu IP no haya cambiado." ;;
