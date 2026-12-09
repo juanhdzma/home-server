@@ -31,7 +31,7 @@ on_error() {
   local line=$1 command=$2 detail
   sleep 1
   detail=$(tail -n 6 "$ERROR_LOG" | escape_html | cut -c1-300)
-  notify "$(printf '💾 <b>Backup on home-server</b>\n<code>%s</code>\n\n🔴 <b>Failed</b> · <code>line %s</code>\n<code>%s</code>\n<pre>%s</pre>' \
+  notify "$(printf '💾 <b>Backup on home-server</b>\n<code>%s</code>\n\n🔴 Failed on line %s\n<pre>$ %s\n%s</pre>' \
     "$(now)" "$line" "$(escape_html <<<"$command")" "$detail")"
 }
 
@@ -76,15 +76,12 @@ for source in "$VOLUMES_DIR"/*/_data; do
   fi
 done
 
-report=$(restic backup "$STAGING" --tag nightly --host home-server)
+restic backup "$STAGING" --tag nightly --host home-server --quiet
 restic forget --keep-daily 7 --keep-weekly 4 --keep-monthly 6 --prune --quiet
 restic check --quiet
 
-snapshot=$(grep -o 'snapshot [0-9a-f]* saved' <<<"$report" | cut -d' ' -f2 || true)
-files=$(grep '^Files:' <<<"$report" | sed 's/^Files: *//' | tr -s ' ' || true)
-added=$(grep '^Added to the repository' <<<"$report" | sed 's/^Added to the repository: *//' || true)
-size=$(restic stats --mode raw-data | awk '/Total Size/ {print $3, $4}')
-snapshots=$(restic snapshots --compact | tail -1)
-
-notify "$(printf '💾 <b>Backup on home-server</b>\n<code>%s</code>\n\n🟢 <b>%s</b> · <code>%s</code>\nAdded <code>%s</code> · Repository <code>%s</code> in %s\nTook %s s' \
-  "$(now)" "$snapshot" "$files" "$added" "$size" "$snapshots" "$SECONDS")"
+if [ "${REPORT:-}" = 1 ] || [ "$(TZ=America/Bogota date +%u)" = 7 ]; then
+  size=$(restic stats --mode raw-data | awk '/Total Size/ {print $3, $4}')
+  snapshots=$(restic snapshots --compact | tail -1)
+  notify "$(printf '💾 <b>Backup on home-server</b>\n<code>%s</code>\n\n🟢 %s used · %s' "$(now)" "$size" "$snapshots")"
+fi
