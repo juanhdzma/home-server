@@ -5,7 +5,7 @@ services:
     restart: unless-stopped
     environment:
       TZ: "America/Bogota"
-      WATCHTOWER_SCHEDULE: "0 0 2 * * *"
+      WATCHTOWER_SCHEDULE: "0 0 1 * * *"
       WATCHTOWER_CLEANUP: "true"
       WATCHTOWER_HTTP_API_ENDPOINTS: "update"
       WATCHTOWER_HTTP_API_TOKEN: "${WATCHTOWER_HTTP_API_TOKEN:?WATCHTOWER_HTTP_API_TOKEN is required}"

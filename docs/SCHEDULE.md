@@ -7,8 +7,8 @@ The host runs in UTC. Times are Colombia time (UTC-5), with UTC in parentheses.
 | Colombia time | Task | Frequency | Configured in |
 |---|---|---|---|
 | 00:30 (05:30 UTC) | [Backup](#backup) of the Docker volumes | Daily | [`backup/home-backup.timer`](../backup/home-backup.timer) |
-| 01:00–02:00 (06:00–07:00 UTC) | [unattended-upgrades](#unattended-upgrades) | Weekly | `/etc/apt/apt.conf.d/20auto-upgrades` |
-| 02:00 | [Watchtower](#watchtower) updates the images | Daily | [`watchtower/docker-compose.yml`](../watchtower/docker-compose.yml) |
+| 01:00 | [Watchtower](#watchtower) updates the images | Daily | [`watchtower/docker-compose.yml`](../watchtower/docker-compose.yml) |
+| 01:30 (06:30 UTC) | [unattended-upgrades](#unattended-upgrades) | Weekly | `/etc/apt/apt.conf.d/20auto-upgrades` |
 | 03:00 (08:00 UTC) | Automatic reboot, only if an update asks for it | When needed | `/etc/apt/apt.conf.d/51auto-reboot` |
 
 ## Backup
@@ -33,11 +33,26 @@ printf 'APT::Periodic::Update-Package-Lists "1";\nAPT::Periodic::Unattended-Upgr
 printf 'Unattended-Upgrade::Automatic-Reboot "true";\nUnattended-Upgrade::Automatic-Reboot-Time "08:00";\n' | sudo tee /etc/apt/apt.conf.d/51auto-reboot
 ```
 
+The timer fires at 01:30 instead of Ubuntu's default of 01:00 plus a random delay, so it runs after the backup and Watchtower:
+
+```sh
+sudo systemctl edit apt-daily-upgrade.timer
+```
+
+with this content, then save:
+
+```ini
+[Timer]
+OnCalendar=
+OnCalendar=*-*-* 06:30
+RandomizedDelaySec=0
+```
+
 apt only updates host packages, not images. When `docker.io` is updated, the daemon restarts and so do the containers.
 
 ### How the weekly interval works
 
-The check is daily; the install is weekly. `apt-daily-upgrade.timer` fires every day at 01:00 Colombia (06:00 UTC, with up to 60 random minutes) and checks whether 7 days have passed since the last install (`APT::Periodic::Unattended-Upgrade "7"`):
+The check is daily; the install is weekly. `apt-daily-upgrade.timer` fires every day at 01:30 Colombia (06:30 UTC, with no random delay) and checks whether 7 days have passed since the last install (`APT::Periodic::Unattended-Upgrade "7"`):
 
 - **Less than 7 days:** it does nothing.
 - **7 days or more:** it installs.
@@ -48,7 +63,7 @@ The reboot only happens if the update leaves `/var/run/reboot-required`.
 
 ## Watchtower
 
-Every day at 02:00 (`WATCHTOWER_SCHEDULE: "0 0 2 * * *"`, `TZ: America/Bogota`). It checks every container on the host: when there's a new image, it pulls it, recreates the container and deletes the old image. It reports to Telegram only when something was updated or failed.
+Every day at 01:00 (`WATCHTOWER_SCHEDULE: "0 0 1 * * *"`, `TZ: America/Bogota`). It checks every container on the host: when there's a new image, it pulls it, recreates the container and deletes the old image. It reports to Telegram only when something was updated or failed.
 
 ### Force a run
 
