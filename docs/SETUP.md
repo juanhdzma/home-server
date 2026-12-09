@@ -14,9 +14,10 @@ Run the steps in order. Each section explains what the block does, then gives th
 7. [Key-only SSH](#key-only-ssh)
 8. [Disabled services](#disabled-services)
 9. [journald size cap](#journald-size-cap)
-10. [Scheduled tasks](SCHEDULE.md)
-11. [Router](#router)
-12. [Public apps](#public-apps)
+10. [Backups](#backups)
+11. [Scheduled tasks](SCHEDULE.md)
+12. [Router](#router)
+13. [Public apps](#public-apps)
 
 ## Adapting to your network
 
@@ -222,6 +223,38 @@ sudo mkdir -p /etc/systemd/journald.conf.d
 printf '[Journal]\nSystemMaxUse=200M\n' | sudo tee /etc/systemd/journald.conf.d/size.conf
 sudo systemctl restart systemd-journald
 ```
+
+## Backups
+
+Every night at 00:30 Colombia time, an encrypted copy of every Docker volume goes to a Cloudflare R2 bucket with restic. It keeps 7 daily, 4 weekly and 6 monthly snapshots, and a failure reaches Telegram. The files are in [`backup/`](../backup).
+
+- **Left out:** Pi-hole's query history and the old gravity copy, which are large and regenerate on their own. To leave a whole volume out, add its name to `EXCLUDE_VOLUMES` in `/etc/home-backup.env`, separated by spaces.
+- **Consistent copies:** SQLite databases are copied with `sqlite3 .backup` while the apps run. Portainer is stopped for a few seconds, because its database isn't SQLite.
+- **New volumes** are included without any change.
+
+You need an R2 bucket, an R2 API token with **Object Read & Write** limited to that bucket, and an encryption password for restic. Keep that password outside the server: without it the backups can't be read.
+
+```sh
+sudo apt install restic sqlite3 rsync
+sudo install -m 755 backup/home-backup.sh /usr/local/bin/home-backup
+sudo install -m 644 backup/home-backup.service backup/home-backup.timer /etc/systemd/system/
+sudo install -m 600 backup/example.env /etc/home-backup.env
+sudoedit /etc/home-backup.env
+sudo bash -c 'set -a; source /etc/home-backup.env; restic init'
+sudo systemctl daemon-reload
+sudo systemctl start home-backup.service
+sudo systemctl enable --now home-backup.timer
+```
+
+To restore a volume, stop its stack in Portainer, restore the snapshot into a temporary folder and copy the volume back:
+
+```sh
+sudo bash -c 'set -a; source /etc/home-backup.env; restic snapshots; restic restore latest --target /var/tmp/restore'
+sudo rsync -a --delete /var/tmp/restore/var/tmp/home-backup/<volume>/ /var/lib/docker/volumes/<volume>/_data/
+sudo rm -rf /var/tmp/restore
+```
+
+Then start the stack again. A restore is worth testing on a copy before you need it.
 
 ## Router
 

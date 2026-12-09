@@ -36,6 +36,7 @@
 
 - Portainer deploys every stack from this repo
 - Watchtower updates images nightly and reports to Telegram
+- Encrypted nightly backups of every volume to Cloudflare R2
 - beszel monitors the host and every container
 
 **Apps**
