@@ -7,7 +7,7 @@ The host runs in UTC. Times are Colombia time (UTC-5), with UTC in parentheses.
 | Colombia time | Task | Frequency | Configured in |
 |---|---|---|---|
 | 00:30 (05:30 UTC) | [Backup](#backup) of the Docker volumes | Daily | [`backup/home-backup.timer`](../backup/home-backup.timer) |
-| 01:00 | [Watchtower](#watchtower) updates the images | Daily | [`watchtower/docker-compose.yml`](../watchtower/docker-compose.yml) |
+| 01:00 (06:00 UTC) | [Watchtower](#watchtower) updates the images | Daily | [`watchtower/docker-compose.yml`](../watchtower/docker-compose.yml) |
 | 01:30 (06:30 UTC) | [unattended-upgrades](#unattended-upgrades) | Weekly | `/etc/apt/apt.conf.d/20auto-upgrades` |
 | 03:00 (08:00 UTC) | Automatic reboot, only if an update asks for it | When needed | `/etc/apt/apt.conf.d/51auto-reboot` |
 

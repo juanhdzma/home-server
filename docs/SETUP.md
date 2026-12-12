@@ -101,7 +101,7 @@ cp portainer/docker-compose.yml ~/infra/portainer/
 docker compose -f ~/infra/portainer/docker-compose.yml up -d
 ```
 
-- **`local_network` is created by hand** because Portainer needs it before any stack exists. Every stack, `infra` included, declares it as external. Its subnet is fixed because `moni` trusts the proxy headers of that range.
+- **`local_network` is created by hand** because Portainer needs it before any stack exists. Every private stack, `infra` included, declares it as external; public apps use `public_network` instead. The `local_network` subnet is fixed because `moni` trusts the proxy headers of that range.
 - **The image uses the `alpine` tag** because the default one has no shell or `wget` for the healthcheck.
 - **Nginx Proxy Manager reaches it by name** (`portainer:9000`). Only `9443` is published, as direct access that doesn't depend on the proxy.
 
@@ -135,7 +135,7 @@ ssh -L 8181:localhost:81 juanhdzma@192.168.78.250
 
 ## Configure the apps
 
-Portainer, Nginx Proxy Manager, wg-easy and beszel create their admin user from the web UI on first access. Do it right after deploying each one, before anyone else on the network can. Pi-hole and libredb take their password from `stack.env`.
+Portainer, Nginx Proxy Manager, wg-easy and beszel create their admin user from the web UI on first access. Do it right after deploying each one, before anyone else on the network can. Pi-hole, libredb and fondi take their password from `ADMIN_PASSWORD` in `stack.env`, and moni takes the hash of its password from `MONI_PASSWORD_HASH`.
 
 ### Proxy hosts
 

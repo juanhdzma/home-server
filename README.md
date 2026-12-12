@@ -6,7 +6,7 @@
 
 <img src="https://cdn.simpleicons.org/ubuntu" height="14" alt=""> Ubuntu &nbsp;·&nbsp; <img src="https://cdn.simpleicons.org/docker" height="14" alt=""> Docker &nbsp;·&nbsp; <img src="https://cdn.simpleicons.org/portainer" height="14" alt=""> Portainer &nbsp;·&nbsp; <img src="https://cdn.simpleicons.org/nginxproxymanager" height="14" alt=""> Nginx Proxy Manager &nbsp;·&nbsp; <img src="https://cdn.simpleicons.org/pihole" height="14" alt=""> Pi-hole &nbsp;·&nbsp; <img src="https://cdn.simpleicons.org/wireguard" height="14" alt=""> WireGuard
 
-[Features](#features) · [Docs](docs/SETUP.md)
+[Features](#features) · [How do I…](#how-do-i) · [Running](#running) · [Configuration](#configuration) · [Documentation](#documentation) · [Security](#security) · [License](LICENSE)
 
 </div>
 
@@ -16,8 +16,6 @@
 
 > [!WARNING]
 > Built for a trusted home network: from the internet, only WireGuard and the apps published through a Cloudflare Tunnel are meant to be reachable. Details in [Security](#security).
-
-[Features](#features) · [How do I…](#how-do-i) · [Running](#running) · [Configuration](#configuration) · [Documentation](#documentation) · [Security](#security) · [License](LICENSE)
 
 ## Features
 
@@ -51,7 +49,10 @@
 Edit its `docker-compose.yml`, commit and push to `master`, then redeploy it as shown in [Deploy a stack](docs/SETUP.md#deploy-a-stack).
 
 ### Add a new stack
-Create a folder with a `docker-compose.yml` that follows the rules in [CLAUDE.md](CLAUDE.md), push it, and deploy it from Portainer as shown in [Deploy a stack](docs/SETUP.md#deploy-a-stack).
+Create a folder with a `docker-compose.yml` that follows the rules in [CLAUDE.md](CLAUDE.md) and the format in the [compose template](docs/TEMPLATE.md), push it, and deploy it from Portainer as shown in [Deploy a stack](docs/SETUP.md#deploy-a-stack).
+
+### Check the compose rules
+Every push to `master` runs [`compose.yml`](.github/workflows/compose.yml): it lints the shell scripts, runs their tests and runs [`check-compose.sh`](.github/scripts/check-compose.sh) against every stack. Run the same check before pushing with `bash .github/scripts/check-compose.sh`; it needs `docker` and `jq`.
 
 ### Update images now
 Watchtower updates them every night. To force a run, call its HTTP API as shown in [Force a run](docs/SCHEDULE.md#force-a-run).
