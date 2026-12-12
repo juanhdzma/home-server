@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+SHIPS_HEALTHCHECK='["ghcr.io/juanhdzma/crewi","ghcr.io/juanhdzma/fondi","ghcr.io/juanhdzma/moni","pihole/pihole","ghcr.io/wg-easy/wg-easy","nickfedor/watchtower"]'
+ALLOWED_BIND_MOUNTS='["/var/run/docker.sock","/lib/modules"]'
+SERVICE_KEY_ORDER="image container_name restart security_opt cap_drop cap_add sysctls network_mode command environment ports volumes networks healthcheck"
+
 failed=0
 report() {
   echo "FAIL $1: $2"
@@ -9,33 +13,80 @@ report() {
 
 RULES='
   def own: .image | test("^ghcr.io/juanhdzma/|^cloudflare/cloudflared");
-  def only_public: ((.networks // {}) | keys) == ["public_network"];
+  def networks_of: (.networks // {}) | keys;
+  def only_public: networks_of == ["public_network"];
   def lacks($list; $value): ((.[$list] // []) | index($value)) == null;
+  def ships_healthcheck: ((.image | sub(":.*$"; "")) as $base | $ships | index($base)) != null;
+  def drops_all: ((.cap_drop // []) | index("ALL")) != null;
+  def low_port: any(.ports[]?; .target < 1024);
   (
     .services | to_entries[] | .key as $name | .value |
     (if .container_name != $name then "\($name): container_name must equal the service name" else empty end),
     (if lacks("security_opt"; "no-new-privileges:true") then "\($name): missing no-new-privileges" else empty end),
     (if (own or only_public) and lacks("cap_drop"; "ALL") then "\($name): missing cap_drop ALL" else empty end),
-    (if (.network_mode // "") != "host" and (only_public | not) and (((.networks // {}) | has("local_network")) | not)
-      then "\($name): must be on local_network" else empty end)
+    (if (.network_mode // "") != "host" and (only_public | not) and (networks_of | index("local_network")) == null
+      then "\($name): must be on local_network" else empty end),
+    (if (networks_of | index("local_network")) != null and (networks_of | index("public_network")) != null
+      then "\($name): must not be on local_network and public_network at once" else empty end),
+    (if .healthcheck == null and (ships_healthcheck | not) then "\($name): needs a healthcheck, its image does not ship one" else empty end),
+    (if .healthcheck != null and ships_healthcheck then "\($name): repeats the healthcheck its image already ships" else empty end),
+    (if any(.volumes[]?; .type == "bind" and ([.source] - $binds | length) > 0) then "\($name): bind mount outside the allowed list" else empty end),
+    (if drops_all and low_port and ((.sysctls // {}) | has("net.ipv4.ip_unprivileged_port_start") | not)
+      then "\($name): port below 1024 needs sysctl net.ipv4.ip_unprivileged_port_start=0" else empty end)
   ),
   (.volumes // {} | to_entries[] | select(.value.name != ($project + "_" + .key)) | "volume \(.key): must not set name")
 '
+
+check_key_order() {
+  awk -v order="$SERVICE_KEY_ORDER" '
+    BEGIN {
+      n = split(order, keys, " "); for (i = 1; i <= n; i++) rank[keys[i]] = i
+      top["services"] = 1; top["networks"] = 2; top["volumes"] = 3
+    }
+    /^[a-z_]+:/ {
+      key = $1; sub(":", "", key)
+      in_services = (key == "services")
+      if (key in top) { if (top[key] < last_top) print key ": top-level key out of order"; last_top = top[key] }
+      next
+    }
+    in_services && /^  [A-Za-z0-9_.-]+:/ { service = $1; sub(":", "", service); last = 0; next }
+    in_services && /^    [a-z_]+:/ {
+      key = $1; sub(":", "", key)
+      if (key in rank) { if (rank[key] < last) print service ": " key " is out of order"; last = rank[key] }
+    }
+  ' "$1"
+}
+
+report_lines() {
+  [ -n "$2" ] || return 0
+  while IFS= read -r line; do
+    report "$1" "$line"
+  done <<<"$2"
+}
+
+errors=$(mktemp)
+trap 'rm -f "$errors"' EXIT
 
 for file in */docker-compose.yml; do
   dir=${file%/*}
   env="$dir/example.env"
   [ -f "$env" ] || env=/dev/null
 
-  while IFS= read -r problem; do
-    report "$file" "$problem"
-  done < <(docker compose --env-file "$env" --project-name "$dir" -f "$file" config --format json | jq -r --arg project "$dir" "$RULES")
+  if config=$(docker compose --env-file "$env" --project-name "$dir" -f "$file" config --format json 2>"$errors"); then
+    report_lines "$file" "$(jq -r --arg project "$dir" --argjson ships "$SHIPS_HEALTHCHECK" --argjson binds "$ALLOWED_BIND_MOUNTS" "$RULES" <<<"$config")"
+  else
+    report "$file" "docker compose config failed: $(tr '\n' ' ' <"$errors")"
+    continue
+  fi
 
+  report_lines "$file" "$(check_key_order "$file")"
+
+  references=$(sed 's/[[:space:]]#.*$//; /^[[:space:]]*#/d' "$file")
   while IFS= read -r reference; do
-    report "$file" "$reference must be written as \${VAR:?VAR is required}"
-  done < <(grep -oE '\$\{[A-Za-z_]+[^}]*\}' "$file" | grep -v ':?' || true)
+    [ -n "$reference" ] && report "$file" "$reference must be written as \${VAR:?VAR is required}"
+  done < <(grep -oE '\$\{[A-Za-z0-9_]+[^}]*\}' <<<"$references" | grep -v ':?' || true)
 
-  for key in $(grep -oE '^[A-Z_]+' "$env" || true); do
+  for key in $(grep -oE '^[A-Z][A-Z0-9_]*' "$env" || true); do
     grep -q "\${$key:?" "$file" || report "$file" "$key is in example.env but not required in the compose"
   done
 done

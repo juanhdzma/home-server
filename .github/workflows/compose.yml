@@ -12,17 +12,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - name: Validate every stack
-        run: |
-          for file in */docker-compose.yml; do
-            env="${file%/*}/example.env"
-            [ -f "$env" ] || env=/dev/null
-            echo "$file"
-            docker compose --env-file "$env" -f "$file" config --quiet
-          done
       - name: Lint the backup script
-        run: shellcheck -S warning backup/home-backup.sh backup/test-failure-alert.sh backup/sync.sh .github/scripts/check-compose.sh
+        run: shellcheck -S warning backup/home-backup.sh backup/test-failure-alert.sh backup/sync.sh .github/scripts/check-compose.sh .github/scripts/test-check-compose.sh
       - name: Test the backup failure alert
         run: bash backup/test-failure-alert.sh
+      - name: Test the compose checks
+        run: bash .github/scripts/test-check-compose.sh
       - name: Check the compose rules
         run: bash .github/scripts/check-compose.sh
