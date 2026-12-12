@@ -5,12 +5,16 @@ source /etc/home-backup.env
 export RESTIC_REPOSITORY RESTIC_PASSWORD AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_DEFAULT_REGION
 
 export RESTIC_CACHE_DIR=/var/cache/restic
+exec 9>/run/lock/home-backup.lock
+flock -n 9 || { echo "home-backup is already running" >&2; exit 1; }
 VOLUMES_DIR="${VOLUMES_DIR:-/var/lib/docker/volumes}"
 EXCLUDE_VOLUMES=" ${EXCLUDE_VOLUMES:-} "
 STAGING=/var/tmp/home-backup
 ERROR_LOG=$(mktemp)
+FILE_LIST=$(mktemp)
 exec 2> >(tee "$ERROR_LOG" >&2)
 STOPPED_FOR_COPY=portainer
+container_stopped=0
 TIMEZONE=America/Bogota
 
 now() {
@@ -18,8 +22,8 @@ now() {
 }
 
 notify() {
-  curl -fsS -m 20 "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
-    --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" \
+  curl -fsS -m 20 "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN:-}/sendMessage" \
+    --data-urlencode "chat_id=${TELEGRAM_CHAT_ID:-}" \
     --data-urlencode "parse_mode=HTML" \
     --data-urlencode "text=$1" >/dev/null || true
 }
@@ -95,8 +99,10 @@ on_error() {
 }
 
 cleanup() {
-  docker start "$STOPPED_FOR_COPY" >/dev/null 2>&1 || true
-  rm -rf "$STAGING" "$ERROR_LOG"
+  if [ "$container_stopped" = 1 ]; then
+    docker start "$STOPPED_FOR_COPY" >/dev/null 2>&1 || true
+  fi
+  rm -rf "$STAGING" "$ERROR_LOG" "$FILE_LIST"
 }
 trap 'on_error "$BASH_COMMAND"' ERR
 trap cleanup EXIT
@@ -112,12 +118,13 @@ copy_volume() {
     --exclude 'pihole-FTL.db*' --exclude 'gravity_old.db' \
     --exclude '*-wal' --exclude '*-shm' \
     "$source/" "$STAGING/$name/"
+  find "$source" -type f ! -name '*-wal' ! -name '*-shm' ! -name 'pihole-FTL.db*' ! -name 'gravity_old.db' -print0 > "$FILE_LIST"
   while IFS= read -r -d '' file; do
     relative=${file#"$source"/}
     if is_sqlite "$file"; then
       sqlite3 "$file" ".backup '$STAGING/$name/$relative'"
     fi
-  done < <(find "$source" -type f ! -name '*-wal' ! -name '*-shm' ! -name 'pihole-FTL.db*' ! -name 'gravity_old.db' -print0)
+  done < "$FILE_LIST"
 }
 
 rm -rf "$STAGING"
@@ -127,9 +134,11 @@ for source in "$VOLUMES_DIR"/*/_data; do
   name=$(basename "$(dirname "$source")")
   [[ "$EXCLUDE_VOLUMES" == *" $name "* ]] && continue
   if [ "$name" = portainer_data ]; then
+    container_stopped=1
     docker stop "$STOPPED_FOR_COPY" >/dev/null
     copy_volume "$name" "$source"
     docker start "$STOPPED_FOR_COPY" >/dev/null
+    container_stopped=0
   else
     copy_volume "$name" "$source"
   fi
