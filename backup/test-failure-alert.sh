@@ -12,7 +12,8 @@ printf 'TELEGRAM_BOT_TOKEN=token\nTELEGRAM_CHAT_ID=1\n' > "$work/backup.env"
 printf 'RESTIC_REPOSITORY=x\n' > "$work/backup-no-telegram.env"
 
 printf '#!/bin/sh\necho "$@" >> "%s/curl.log"\n' "$work" > "$work/bin/curl"
-printf '#!/bin/sh\necho "rsync: simulated failure" >&2\nexit "${STUB_RSYNC_EXIT:-0}"\n' > "$work/bin/rsync"
+printf '#!/bin/sh\necho "$@" >> "%s/rsync.log"\n[ "${STUB_RSYNC_EXIT:-0}" = 0 ] || echo "rsync: simulated failure" >&2\nexit "${STUB_RSYNC_EXIT:-0}"\n' "$work" > "$work/bin/rsync"
+printf '#!/bin/sh\necho "$1" >> "%s/sqlite3.log"\n' "$work" > "$work/bin/sqlite3"
 printf '#!/bin/sh\n[ -n "${STUB_FIND_FAIL:-}" ] && { echo "find: simulated failure" >&2; exit 1; }\nexec /usr/bin/find "$@"\n' > "$work/bin/find"
 printf '#!/bin/sh\necho "$@" >> "%s/docker.log"\n' "$work" > "$work/bin/docker"
 printf '#!/bin/sh\nexit 0\n' > "$work/bin/restic"
@@ -25,8 +26,8 @@ prepare() {
 
 run() {
   status=0
-  rm -f "$work/curl.log" "$work/docker.log"
-  touch "$work/curl.log" "$work/docker.log"
+  rm -f "$work/curl.log" "$work/docker.log" "$work/rsync.log" "$work/sqlite3.log"
+  touch "$work/curl.log" "$work/docker.log" "$work/rsync.log" "$work/sqlite3.log"
   env "$@" PATH="$work/bin:$PATH" bash "$work/run.sh" >/dev/null 2>&1 || status=$?
 }
 
@@ -47,6 +48,17 @@ grep -q "^start portainer" "$work/docker.log" || { echo "FAIL: portainer not res
 run VOLUMES_DIR="$work/v_app" STUB_FIND_FAIL=1
 check "$status" 1 "exit code when find fails"
 check "$(alerts)" 1 "alerts when find fails"
+
+mkdir -p "$work/v_sqlite/db/_data"
+for file in live.db live.db-wal live.db-shm pihole-FTL.db gravity_old.db keep.db; do
+  printf 'SQLite format 3' > "$work/v_sqlite/db/_data/$file"
+done
+run VOLUMES_DIR="$work/v_sqlite"
+check "$status" 0 "exit code on a successful run"
+for pattern in 'pihole-FTL.db*' gravity_old.db '*-wal' '*-shm'; do
+  grep -qF -- "--exclude $pattern" "$work/rsync.log" || { echo "FAIL: rsync does not exclude $pattern"; exit 1; }
+done
+check "$(sed "s#.*/##" "$work/sqlite3.log" | sort | tr '\n' ' ')" "keep.db live.db " "files copied with sqlite3 (excluded ones must not appear)"
 
 prepare "$work/backup-no-telegram.env"
 run VOLUMES_DIR="$work/v_app" STUB_RSYNC_EXIT=23

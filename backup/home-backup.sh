@@ -15,6 +15,13 @@ FILE_LIST=$(mktemp)
 exec 2> >(tee "$ERROR_LOG" >&2)
 STOPPED_FOR_COPY=portainer
 container_stopped=0
+EXCLUDES=('pihole-FTL.db*' 'gravity_old.db' '*-wal' '*-shm')
+rsync_excludes=()
+find_excludes=()
+for pattern in "${EXCLUDES[@]}"; do
+  rsync_excludes+=(--exclude "$pattern")
+  find_excludes+=(! -name "$pattern")
+done
 TIMEZONE=America/Bogota
 
 now() {
@@ -114,11 +121,8 @@ is_sqlite() {
 copy_volume() {
   local name=$1 source=$2
   mkdir -p "$STAGING/$name"
-  rsync -a \
-    --exclude 'pihole-FTL.db*' --exclude 'gravity_old.db' \
-    --exclude '*-wal' --exclude '*-shm' \
-    "$source/" "$STAGING/$name/"
-  find "$source" -type f ! -name '*-wal' ! -name '*-shm' ! -name 'pihole-FTL.db*' ! -name 'gravity_old.db' -print0 > "$FILE_LIST"
+  rsync -a "${rsync_excludes[@]}" "$source/" "$STAGING/$name/"
+  find "$source" -type f "${find_excludes[@]}" -print0 > "$FILE_LIST"
   while IFS= read -r -d '' file; do
     relative=${file#"$source"/}
     if is_sqlite "$file"; then
