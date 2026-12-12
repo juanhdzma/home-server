@@ -37,7 +37,7 @@ sudo systemctl enable --now home-backup.timer
 
 ### Change it
 
-Edit the files in [`backup/`](../backup) and reinstall them with the same `install` commands (plus `sudo systemctl daemon-reload` if the timer changed). Retention is in `home-backup.sh`, the schedule in `home-backup.timer`, and the credentials and `EXCLUDE_VOLUMES` in `/etc/home-backup.env`.
+Edit the files in [`backup/`](../backup) and, from your computer, run `bash backup/sync.sh`. It runs the failure-alert test, copies the script, service and timer to the server, installs them and reloads systemd; it never touches `/etc/home-backup.env`. Set `HOME_SERVER=user@host` if the server address changes. The `install` commands above do the same by hand. Retention is in `home-backup.sh`, the schedule in `home-backup.timer`, and the credentials and `EXCLUDE_VOLUMES` in `/etc/home-backup.env`.
 
 ### Inspect it
 
