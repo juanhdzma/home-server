@@ -73,18 +73,23 @@ for file in */docker-compose.yml; do
   [ -f "$env" ] || env=/dev/null
 
   if config=$(docker compose --env-file "$env" --project-name "$dir" -f "$file" config --format json 2>"$errors"); then
-    report_lines "$file" "$(jq -r --arg project "$dir" --argjson ships "$SHIPS_HEALTHCHECK" --argjson binds "$ALLOWED_BIND_MOUNTS" "$RULES" <<<"$config")"
+    if violations=$(jq -r --arg project "$dir" --argjson ships "$SHIPS_HEALTHCHECK" --argjson binds "$ALLOWED_BIND_MOUNTS" "$RULES" <<<"$config"); then
+      report_lines "$file" "$violations"
+    else
+      report "$file" "compose rules could not run"
+    fi
   else
     report "$file" "docker compose config failed: $(tr '\n' ' ' <"$errors")"
     continue
   fi
 
-  report_lines "$file" "$(check_key_order "$file")"
+  violations=$(check_key_order "$file")
+  report_lines "$file" "$violations"
 
-  references=$(sed 's/[[:space:]]#.*$//; /^[[:space:]]*#/d' "$file")
+  references=$(sed 's/[[:space:]]#.*$//; /^[[:space:]]*#/d; s/\$\$//g' "$file")
   while IFS= read -r reference; do
     [ -n "$reference" ] && report "$file" "$reference must be written as \${VAR:?VAR is required}"
-  done < <(grep -oE '\$\{[A-Za-z0-9_]+[^}]*\}' <<<"$references" | grep -v ':?' || true)
+  done < <(grep -oE '\$\{[A-Za-z0-9_]+[^}]*\}|\$[A-Za-z_][A-Za-z0-9_]*' <<<"$references" | grep -v ':?' || true)
 
   for key in $(grep -oE '^[A-Z][A-Z0-9_]*' "$env" || true); do
     grep -q "\${$key:?" "$file" || report "$file" "$key is in example.env but not required in the compose"

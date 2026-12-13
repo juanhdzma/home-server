@@ -59,6 +59,9 @@ run_case env-undocumented 'A is required' "after '- ALL' '    environment:\n    
 run_case env-unused 'is in example.env but not required' cat 'B=1'
 run_case env-digits '' "after '- ALL' '    environment:\n      S3_KEY: \${S3_KEY:?S3_KEY is required}'" 'S3_KEY=x'
 run_case env-in-comment '' "after '- ALL' '    # \${IGNORED}'"
+run_case env-unbraced '$FOO must be written as' "after '- ALL' '    environment:\n      A: \$FOO'"
+run_case env-escaped '' "after '- ALL' '    environment:\n      A: \$\${FOO} \$\$BAR'"
+run_case rules-crash 'compose rules could not run' "sed 's#image: .*#build: .#'"
 run_case invalid-yaml 'docker compose config failed' "{ cat; echo '  : : bad'; }"
 
 echo "ok: check-compose catches every rule"
