@@ -29,10 +29,10 @@ run() {
   status=0
   rm -f "$work/curl.log" "$work/docker.log" "$work/rsync.log" "$work/sqlite3.log"
   touch "$work/curl.log" "$work/docker.log" "$work/rsync.log" "$work/sqlite3.log"
-  env "$@" PATH="$work/bin:$PATH" bash "$work/run.sh" >/dev/null 2>&1 || status=$?
+  env "$@" PATH="$work/bin:$PATH" bash "$work/run.sh" >"$work/run.log" 2>&1 || status=$?
 }
 
-check() { [ "$1" = "$2" ] || { echo "FAIL: $3 (expected $2, got $1)"; exit 1; }; }
+check() { [ "$1" = "$2" ] || { echo "FAIL: $3 (expected $2, got $1)"; sed "s/^/  | /" "$work/run.log"; exit 1; }; }
 alerts() { grep -c sendMessage "$work/curl.log" || true; }
 
 prepare "$work/backup.env"
