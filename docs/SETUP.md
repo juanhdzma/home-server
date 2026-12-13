@@ -251,7 +251,7 @@ sudo systemctl restart systemd-journald
 
 ## Scheduled tasks and backups
 
-The setup isn't complete until the tasks that run on their own are in place: the nightly backup, the weekly host updates and Watchtower. They are installed and explained in [SCHEDULE.md](SCHEDULE.md), so follow it now, in that order. Install the backup first. To bring the data back after a rebuild, use [Restore](SCHEDULE.md#restore) once the stacks are deployed.
+The setup isn't complete until the tasks that run on their own are in place: the nightly backup, the weekly host updates and Watchtower. They are installed and explained in [SCHEDULE.md](SCHEDULE.md), so follow it now, in that order. Install the backup first. If you are rebuilding and want the data back, follow [Restore after a rebuild](SCHEDULE.md#restore-after-a-rebuild) instead of installing the backup from scratch.
 
 ## Router
 

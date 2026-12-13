@@ -12,9 +12,12 @@ EXCLUDE_VOLUMES=" ${EXCLUDE_VOLUMES:-} "
 STAGING=/var/tmp/home-backup
 ERROR_LOG=$(mktemp)
 FILE_LIST=$(mktemp)
-exec 2> >(exec 9>&-; tee "$ERROR_LOG" >&2)
+SNAPSHOT=$(mktemp)
+# tee ignores the stop signals so the alert can still be written while systemd stops the unit
+exec 2> >(exec 9>&-; trap '' TERM INT; tee "$ERROR_LOG" >&2)
 STOPPED_FOR_COPY=portainer
 container_stopped=0
+alerted=0
 EXCLUDES=('pihole-FTL.db*' 'gravity_old.db' '*-wal' '*-shm')
 rsync_excludes=()
 find_excludes=()
@@ -91,6 +94,8 @@ advice_for() {
 
 on_error() {
   local command=$1 lines reason context step advice
+  [ "$alerted" = 0 ] || return 0
+  alerted=1
   # tee copies stderr asynchronously; give it a moment to flush the last error lines
   sleep 1
   lines=$(grep -v '^$' "$ERROR_LOG" | tail -n 6 || true)
@@ -105,14 +110,23 @@ on_error() {
   fi
 }
 
+on_signal() {
+  if [ "$alerted" = 0 ]; then
+    alerted=1
+    notify "$(printf '💾 <b>Backup en home-server</b>\n<code>%s</code>\n\n🔴 Se interrumpió antes de terminar (reinicio, detención o tiempo límite)' "$(now)")"
+  fi
+  exit 143
+}
+
 cleanup() {
   if [ "$container_stopped" = 1 ]; then
     docker start "$STOPPED_FOR_COPY" >/dev/null 2>&1 || true
   fi
-  rm -rf "$STAGING" "$ERROR_LOG" "$FILE_LIST"
+  rm -rf "$STAGING" "$ERROR_LOG" "$FILE_LIST" "$SNAPSHOT"
 }
 trap 'on_error "$BASH_COMMAND"' ERR
 trap cleanup EXIT
+trap on_signal TERM INT
 
 is_sqlite() {
   head -c 15 "$1" 2>/dev/null | cmp -s - <(printf 'SQLite format 3')
@@ -121,12 +135,21 @@ is_sqlite() {
 copy_volume() {
   local name=$1 source=$2
   mkdir -p "$STAGING/$name"
-  rsync -a "${rsync_excludes[@]}" "$source/" "$STAGING/$name/"
+  rsync -a "${rsync_excludes[@]}" "$source/" "$STAGING/$name/" || {
+    local status=$?
+    # 24: a file vanished while copying, expected on live volumes
+    [ "$status" = 24 ] || { on_error "rsync $source/"; exit "$status"; }
+  }
   find "$source" -type f "${find_excludes[@]}" -print0 > "$FILE_LIST"
   while IFS= read -r -d '' file; do
     relative=${file#"$source"/}
     if is_sqlite "$file"; then
-      sqlite3 "$file" ".backup '$STAGING/$name/$relative'"
+      # volume file names are untrusted: never put them inside a sqlite3 dot-command
+      rm -f "$SNAPSHOT"
+      sqlite3 -cmd '.timeout 30000' "$file" ".backup '$SNAPSHOT'"
+      # a journal copied by rsync would be replayed over the snapshot on restore
+      rm -f "$STAGING/$name/$relative-journal"
+      cat "$SNAPSHOT" > "$STAGING/$name/$relative"
     fi
   done < "$FILE_LIST"
 }

@@ -15,13 +15,15 @@ The host runs in UTC. Times are Colombia time (UTC-5), with UTC in parentheses.
 
 Every night at 00:30 Colombia time, an encrypted copy of every Docker volume goes to a Cloudflare R2 bucket with restic. It keeps 7 daily, 4 weekly and 6 monthly snapshots, and Telegram is told when something fails, in Spanish: which step failed, the likely cause and what to check, plus the command and its last error lines. On Sundays it also reports how much space the repository uses and how many snapshots it holds, even if that run failed; run `sudo REPORT=1 /usr/local/bin/home-backup` to get that report on demand. Only one run can go at a time: a second one exits with `home-backup is already running`. The files are in [`backup/`](../backup). It runs right before the weekly updates and Watchtower, so there is always a fresh copy ahead of them.
 
-- **Left out:** Pi-hole's query history and the old gravity copy, which are large and regenerate on their own. To leave a whole volume out, add its name to `EXCLUDE_VOLUMES` in `/etc/home-backup.env`, separated by spaces.
+- **Left out:** Pi-hole's query history and the old gravity copy, which are large and regenerate on their own. To leave a whole volume out, add its name to `EXCLUDE_VOLUMES` in `/etc/home-backup.env`. Separate several with spaces and keep the quotes: `EXCLUDE_VOLUMES="first second"`.
 - **Consistent copies:** SQLite databases are copied with `sqlite3 .backup` while the apps run. Portainer is stopped for a few seconds, because its database isn't SQLite.
 - **New volumes** are included without any change.
 
 ### Install
 
 You need an R2 bucket, an R2 API token with **Object Read & Write** limited to that bucket, and an encryption password for restic. Keep that password outside the server: without it the backups can't be read.
+
+If the repository already exists because you are rebuilding the server, follow [Restore after a rebuild](#restore-after-a-rebuild) instead. A backup taken before restoring uploads empty volumes as `latest`.
 
 ```sh
 sudo apt install restic sqlite3 rsync
@@ -55,7 +57,19 @@ sudo rm -rf /var/tmp/restore
 
 Then start the stack again. A restore is worth testing on a copy before you need it.
 
-On a new server, create `/etc/home-backup.env` with the R2 keys and the restic password first. The R2 token only accepts the home network's public IP, so edit its IP filter in Cloudflare if you restore from somewhere else.
+### Restore after a rebuild
+
+1. Run the [Install](#install) commands up to `sudoedit /etc/home-backup.env`, with the same R2 keys and restic password. Skip `restic init`, and don't start the service or enable the timer yet.
+2. Deploy the stacks so their volumes exist.
+3. Pick the ID of the last snapshot taken before the rebuild from `restic snapshots` and [restore](#restore) each volume with that ID, not `latest`. For `portainer_data`, use `docker stop portainer` and `docker start portainer`, because Portainer isn't a stack.
+4. Then turn the backup on:
+
+```sh
+sudo systemctl daemon-reload
+sudo systemctl enable --now home-backup.timer
+```
+
+The R2 token only accepts the home network's public IP, so edit its IP filter in Cloudflare if you restore from somewhere else.
 
 ## unattended-upgrades
 
