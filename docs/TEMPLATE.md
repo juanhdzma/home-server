@@ -1,6 +1,6 @@
 # Compose template
 
-The shape every `docker-compose.yml` in this repo follows. The rules behind it are in [CLAUDE.md](../CLAUDE.md#docker-compose); this file fixes the order and the format so any two stacks read the same.
+The shape and the rules every `docker-compose.yml` in this repo follows. It fixes the order and the format so any two stacks read the same. CI enforces most of it (see [Check the compose rules](../README.md#check-the-compose-rules)).
 
 ## Service
 
@@ -48,12 +48,13 @@ volumes:
 ## Conventions
 
 - **Order:** `image`, `container_name`, `restart`, security keys, `network_mode`, `command`, `environment`, `ports`, `volumes`, `networks`, `healthcheck`. At the top level: `services`, `networks`, `volumes`.
-- **Service name** matches `container_name`.
+- **`container_name`** is explicit and equals the service name.
 - **`restart`:** `unless-stopped`. Portainer is the exception (`always`), because it is applied by hand.
-- **`environment`** is a map (`KEY: value`), not a list. Variables from `stack.env` use `${VAR:?VAR is required}`.
-- **Security:** every service sets `no-new-privileges:true`. Own apps, `cloudflared`, `watchtower` and anything public add `cap_drop: [ALL]`. `cap_add` and `sysctls` only when the service can't work without them.
+- **`environment`** is a map (`KEY: value`), not a list.
+- **Variables:** a stack that uses them has a versioned `example.env` with sample values and an ignored `stack.env` with the real ones. Every variable in `stack.env` is required in the compose as `${VAR:?VAR is required}`, never with an empty default, so the deploy fails if one is missing.
+- **Security:** every service sets `no-new-privileges:true`. Own apps, `cloudflared`, `watchtower` and anything public add `cap_drop: [ALL]`. `cap_add` and `sysctls` only when the service can't work without them. If an app listens on a port below 1024 without being root, add the sysctl `net.ipv4.ip_unprivileged_port_start=0` instead of giving capabilities back.
 - **`ports`:** only when something outside Docker has to reach the service. Admin UIs bind `127.0.0.1`. Apps behind Nginx Proxy Manager publish none.
 - **`volumes`:** named volumes with the shortest logical name, declared without `name:`. Compose already adds the stack as a prefix.
-- **`networks`:** `local_network` for private services, `public_network` alone for public ones.
-- **`healthcheck`:** only if the image doesn't ship one. Use a command that exists inside the image.
+- **`networks`:** every service joins the external `local_network`, except those with `network_mode: host` and those published to the internet, which join only `public_network`, next to `cloudflared`.
+- **`healthcheck`:** every service has one. If the image ships a `HEALTHCHECK`, don't repeat it; otherwise declare it under `healthcheck:` with a command that exists inside the image.
 - **Comments:** only for the non-obvious reason behind a workaround, like the `wg-easy` pin.

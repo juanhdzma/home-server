@@ -49,7 +49,7 @@
 Edit its `docker-compose.yml`, commit and push to `master`, then redeploy it as shown in [Deploy a stack](docs/SETUP.md#deploy-a-stack).
 
 ### Add a new stack
-Create a folder with a `docker-compose.yml` that follows the rules in [CLAUDE.md](CLAUDE.md) and the format in the [compose template](docs/TEMPLATE.md), push it, and deploy it from Portainer as shown in [Deploy a stack](docs/SETUP.md#deploy-a-stack).
+Create a folder with a `docker-compose.yml` that follows the rules and format in the [compose template](docs/TEMPLATE.md), push it, and deploy it from Portainer as shown in [Deploy a stack](docs/SETUP.md#deploy-a-stack).
 
 ### Check the compose rules
 Every push to `master` runs [`compose.yml`](.github/workflows/compose.yml): it lints the shell scripts, runs their tests and runs [`check-compose.sh`](.github/scripts/check-compose.sh) against every stack. Run the same check before pushing with `bash .github/scripts/check-compose.sh`; it needs `docker` and `jq`.
@@ -91,8 +91,7 @@ Stacks that need secrets ship an `example.env`. How to fill it in and load it is
 |---|---|
 | [Setup](docs/SETUP.md) | You're rebuilding the server or changing host config outside Docker |
 | [Scheduled tasks](docs/SCHEDULE.md) | You want to know what runs on its own and when, or need to install, change or restore the backup, or force an image update |
-| [CLAUDE.md](CLAUDE.md) | You're writing or reviewing a `docker-compose.yml` |
-| [Compose template](docs/TEMPLATE.md) | You're adding a service and want the key order and format to match the rest |
+| [Compose template](docs/TEMPLATE.md) | You're writing or reviewing a `docker-compose.yml`: the rules, the key order and the format |
 
 ## Security
 
