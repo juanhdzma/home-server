@@ -51,7 +51,7 @@ volumes:
 - **Service name** matches `container_name`.
 - **`restart`:** `unless-stopped`. Portainer is the exception (`always`), because it is applied by hand.
 - **`environment`** is a map (`KEY: value`), not a list. Variables from `stack.env` use `${VAR:?VAR is required}`.
-- **Security:** every service sets `no-new-privileges:true`. Own apps, `cloudflared` and anything public add `cap_drop: [ALL]`. `cap_add` and `sysctls` only when the service can't work without them.
+- **Security:** every service sets `no-new-privileges:true`. Own apps, `cloudflared`, `watchtower` and anything public add `cap_drop: [ALL]`. `cap_add` and `sysctls` only when the service can't work without them.
 - **`ports`:** only when something outside Docker has to reach the service. Admin UIs bind `127.0.0.1`. Apps behind Nginx Proxy Manager publish none.
 - **`volumes`:** named volumes with the shortest logical name, declared without `name:`. Compose already adds the stack as a prefix.
 - **`networks`:** `local_network` for private services, `public_network` alone for public ones.

@@ -12,7 +12,7 @@ report() {
 }
 
 RULES='
-  def own: .image | test("^ghcr.io/juanhdzma/|^cloudflare/cloudflared");
+  def own: .image | test("^ghcr.io/juanhdzma/|^cloudflare/cloudflared|^nickfedor/watchtower");
   def networks_of: (.networks // {}) | keys;
   def only_public: networks_of == ["public_network"];
   def lacks($list; $value): ((.[$list] // []) | index($value)) == null;

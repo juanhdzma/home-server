@@ -46,6 +46,7 @@ run_case valid '' cat
 run_case container-name 'container_name must equal' "grep -v container_name"
 run_case no-new-privileges 'missing no-new-privileges' "grep -v -e security_opt -e no-new-privileges"
 run_case cap-drop 'missing cap_drop ALL' "grep -v -e cap_drop -e '- ALL'"
+run_case cap-drop-watchtower 'missing cap_drop ALL' "grep -v -e cap_drop -e '- ALL' | sed 's#ghcr.io/juanhdzma/crewi#nickfedor/watchtower#'"
 run_case repeated-healthcheck 'repeats the healthcheck' "after 'restart:' '    healthcheck:\n      test: [\"CMD\", \"true\"]'"
 run_case missing-healthcheck 'needs a healthcheck' "sed 's#ghcr.io/juanhdzma/crewi#ghcr.io/other/app#'"
 run_case both-networks 'must not be on local_network and public_network' "after '- local_network' '      - public_network' | after 'external: true' '  public_network:\n    external: true'"
