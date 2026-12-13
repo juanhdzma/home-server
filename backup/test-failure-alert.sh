@@ -16,6 +16,7 @@ printf '#!/bin/sh\necho "$@" >> "%s/rsync.log"\n[ "${STUB_RSYNC_EXIT:-0}" = 0 ] 
 printf '#!/bin/sh\necho "$1" >> "%s/sqlite3.log"\n' "$work" > "$work/bin/sqlite3"
 printf '#!/bin/sh\n[ -n "${STUB_FIND_FAIL:-}" ] && { echo "find: simulated failure" >&2; exit 1; }\nexec /usr/bin/find "$@"\n' > "$work/bin/find"
 printf '#!/bin/sh\necho "$@" >> "%s/docker.log"\n' "$work" > "$work/bin/docker"
+printf '#!/bin/sh\n[ "$1" = +%%u ] && { echo "${STUB_WEEKDAY:-3}"; exit 0; }\nexec /bin/date "$@"\n' > "$work/bin/date"
 printf '#!/bin/sh\nexit 0\n' > "$work/bin/restic"
 command -v flock >/dev/null || printf '#!/bin/sh\nexit 0\n' > "$work/bin/flock"
 chmod +x "$work"/bin/*
