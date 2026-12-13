@@ -19,53 +19,13 @@ Repo de infra: un folder por stack, cada uno con su `docker-compose.yml` para de
 - Cada stack que use variables de entorno debe incluir un `example.env` versionado con valores de ejemplo y un `stack.env` ignorado con los valores reales de deploy.
 - Toda variable presente en `stack.env` es obligatoria en el compose: se declara como `${VAR:?VAR is required}`, sin defaults vacíos, para que el deploy falle si falta.
 
-## Publicar una app a internet
+## Publicar una app
 
-Solo se publica por el Cloudflare Tunnel `home-server`; el router no abre `80` ni `443`.
+Los pasos están en [docs/SETUP.md](docs/SETUP.md): [a internet](docs/SETUP.md#publish-an-app-to-the-internet) y [privada, por LAN y VPN](docs/SETUP.md#publish-a-private-app). Reglas que no se negocian:
 
-Lo público vive aislado en `public_network`, que crea el stack `infra`. `cloudflared` solo está ahí, así que una app pública comprometida no alcanza por nombre a los containers de `local_network` (paneles de administración, automati, apps privadas). El aislamiento tiene límites: las apps públicas se ven entre sí y pueden llegar a la LAN y a los puertos publicados del server.
-
-1. El stack debe estar desplegado y conectado solo a `public_network`, declarada como externa. No necesita `ports:`, proxy host en Nginx Proxy Manager ni certificado.
-2. La app debe tener su propio login o una policy de Cloudflare Access: la ruta queda abierta a cualquiera. Los paneles de administración y automati no se publican.
-3. Si el hostname ya tiene un registro DNS en Cloudflare, bórralo.
-4. En Cloudflare: **Networking > Tunnels > home-server > Routes > Add route > Published application**.
-
-   | Campo | Valor |
-   |---|---|
-   | Subdomain | El nombre de la app, de un solo nivel |
-   | Domain | `nufi.com.co` |
-   | Path | Vacío |
-   | Service URL | `http://<container_name>:<puerto interno>` |
-
-5. Prueba el hostname desde datos móviles, sin VPN.
-
-No hace falta redesplegar `infra`. Para quitar una app de internet, borra su ruta.
-
-## Publicar una app privada (LAN y VPN)
-
-Las apps privadas pasan por Nginx Proxy Manager y no se agregan al tunnel.
-
-1. El stack debe estar desplegado y conectado a `local_network`. No necesita `ports:`.
-2. En Cloudflare, en el DNS de `nufi.com.co`, crea un registro:
-
-   | Campo | Valor |
-   |---|---|
-   | Type | `A` |
-   | Name | El nombre de la app |
-   | IPv4 address | `192.168.78.250` |
-   | Proxy status | DNS only |
-
-3. En Nginx Proxy Manager, **Add Proxy Host**:
-
-   | Campo | Valor |
-   |---|---|
-   | Domain Names | `<app>.nufi.com.co` |
-   | Scheme | `http` |
-   | Forward Hostname / IP | `<container_name>` |
-   | Forward Port | El puerto interno |
-
-4. En la pestaña **SSL**, pide un certificado nuevo con **Use a DNS Challenge**, proveedor Cloudflare y el API token. En todo proxy host van siempre activados **Force SSL**, **HTTP/2 Support** y **HSTS Enabled**; **HSTS Sub-domains** va apagado.
-5. Prueba el dominio desde la LAN o la VPN.
+- Solo se publica por el Cloudflare Tunnel `home-server`; el router no abre `80` ni `443`.
+- Una app pública va solo en `public_network`, junto a `cloudflared`, y tiene su propio login o una policy de Cloudflare Access. Los paneles de administración y automati no se publican.
+- Una app privada va en `local_network`, pasa por Nginx Proxy Manager y no se agrega al tunnel.
 
 ## API de Portainer
 

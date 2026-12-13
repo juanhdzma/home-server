@@ -139,7 +139,7 @@ Portainer, Nginx Proxy Manager, wg-easy and beszel create their admin user from 
 
 ### Proxy hosts
 
-Each private web UI gets a proxy host in Nginx Proxy Manager, following [the steps in CLAUDE.md](../CLAUDE.md#publicar-una-app-privada-lan-y-vpn). Containers on `local_network` are reached by name.
+Each private web UI gets a proxy host in Nginx Proxy Manager, created as in [Publish a private app](#publish-a-private-app). Containers on `local_network` are reached by name.
 
 | Domain (`.nufi.com.co`) | Scheme | Forward host | Port |
 |---|---|---|---|
@@ -156,6 +156,32 @@ Each private web UI gets a proxy host in Nginx Proxy Manager, following [the ste
 | `moni` | `http` | `moni` | `80` |
 
 Certificates use a DNS challenge with a Cloudflare API token limited to the domain's zone, with `Zone:Read` and `DNS:Edit` (the **Edit zone DNS** template).
+
+### Publish a private app
+
+Private apps go through Nginx Proxy Manager and are not added to the tunnel.
+
+1. Deploy the stack and connect it to `local_network`. It needs no `ports:`.
+2. In Cloudflare, in the DNS of `nufi.com.co`, create a record:
+
+   | Field | Value |
+   |---|---|
+   | Type | `A` |
+   | Name | The app's name |
+   | IPv4 address | `192.168.78.250` |
+   | Proxy status | DNS only |
+
+3. In Nginx Proxy Manager, **Add Proxy Host**:
+
+   | Field | Value |
+   |---|---|
+   | Domain Names | `<app>.nufi.com.co` |
+   | Scheme | `http` |
+   | Forward Hostname / IP | `<container_name>` |
+   | Forward Port | The internal port |
+
+4. On the **SSL** tab, request a new certificate with **Use a DNS Challenge**, the Cloudflare provider and the API token. Every proxy host always has **Force SSL**, **HTTP/2 Support** and **HSTS Enabled** on; **HSTS Sub-domains** stays off.
+5. Test the domain from the LAN or the VPN.
 
 ### wg-easy
 
@@ -243,4 +269,22 @@ Anything reachable from the internet goes through a Cloudflare Tunnel, run by `c
 
 The tunnel is created in Cloudflare under **Networking → Tunnels**, with the `cloudflared` connector. Its token goes in `TUNNEL_TOKEN` of the `infra` stack.
 
-To publish an app, follow the steps in [CLAUDE.md](../CLAUDE.md#publicar-una-app-a-internet).
+### Publish an app to the internet
+
+Public apps live isolated in `public_network`, which the `infra` stack creates. `cloudflared` is only there, so a compromised public app can't reach the containers on `local_network` by name (admin panels, automati, private apps). The isolation has limits: public apps see each other and can reach the LAN and the server's published ports.
+
+1. Deploy the stack and connect it only to `public_network`, declared as external. It needs no `ports:`, no proxy host in Nginx Proxy Manager and no certificate.
+2. The app must have its own login or a Cloudflare Access policy: the route is open to anyone. Admin panels and automati are never published.
+3. If the hostname already has a DNS record in Cloudflare, delete it.
+4. In Cloudflare: **Networking > Tunnels > home-server > Routes > Add route > Published application**.
+
+   | Field | Value |
+   |---|---|
+   | Subdomain | The app's name, a single level |
+   | Domain | `nufi.com.co` |
+   | Path | Empty |
+   | Service URL | `http://<container_name>:<internal port>` |
+
+5. Test the hostname from mobile data, without the VPN.
+
+`infra` doesn't need a redeploy. To take an app off the internet, delete its route.
