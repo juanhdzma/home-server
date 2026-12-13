@@ -12,7 +12,7 @@ EXCLUDE_VOLUMES=" ${EXCLUDE_VOLUMES:-} "
 STAGING=/var/tmp/home-backup
 ERROR_LOG=$(mktemp)
 FILE_LIST=$(mktemp)
-exec 2> >(tee "$ERROR_LOG" >&2)
+exec 2> >(exec 9>&-; tee "$ERROR_LOG" >&2)
 STOPPED_FOR_COPY=portainer
 container_stopped=0
 EXCLUDES=('pihole-FTL.db*' 'gravity_old.db' '*-wal' '*-shm')

@@ -18,7 +18,8 @@ printf '#!/bin/sh\n[ -n "${STUB_FIND_FAIL:-}" ] && { echo "find: simulated failu
 printf '#!/bin/sh\necho "$@" >> "%s/docker.log"\n' "$work" > "$work/bin/docker"
 printf '#!/bin/sh\n[ "$1" = +%%u ] && { echo "${STUB_WEEKDAY:-3}"; exit 0; }\nexec /bin/date "$@"\n' > "$work/bin/date"
 printf '#!/bin/sh\nexit 0\n' > "$work/bin/restic"
-command -v flock >/dev/null || printf '#!/bin/sh\nexit 0\n' > "$work/bin/flock"
+printf '#!/bin/sh\nsleep 0.6\nexec /usr/bin/tee "$@"\n' > "$work/bin/tee"
+command -v flock >/dev/null || printf '#!/bin/sh\nexec python3 -c "import fcntl,sys; fcntl.flock(int(sys.argv[2]), fcntl.LOCK_EX | fcntl.LOCK_NB)" "$@"\n' > "$work/bin/flock"
 chmod +x "$work"/bin/*
 
 prepare() {
