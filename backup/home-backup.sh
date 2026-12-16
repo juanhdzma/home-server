@@ -18,6 +18,7 @@ notify() {
 # anything failing before the traps below would stop the backup without a word
 eval "$(grep '^TELEGRAM_' "$ENV_FILE")" 2>/dev/null || true
 trap 'notify "$(printf "💾 <b>Backup en home-server</b>\n<code>%s</code>\n\n🔴 No pude arrancar. Revisa %s y <code>journalctl -u home-backup</code>" "$(now)" "$ENV_FILE")"; exit 1' EXIT
+# shellcheck source=/dev/null
 source "$ENV_FILE"
 export RESTIC_REPOSITORY RESTIC_PASSWORD AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_DEFAULT_REGION
 
