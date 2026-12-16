@@ -1,0 +1,13 @@
+[Unit]
+Description=Keep public containers out of private networks
+After=docker.service
+Requires=docker.service
+PartOf=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/public-isolation
+
+[Install]
+WantedBy=docker.service

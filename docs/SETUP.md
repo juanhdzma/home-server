@@ -157,6 +157,12 @@ Each private web UI gets a proxy host in Nginx Proxy Manager, created as in [Pub
 
 Certificates use a DNS challenge with a Cloudflare API token limited to the domain's zone, with `Zone:Read` and `DNS:Edit` (the **Edit zone DNS** template).
 
+Nginx Proxy Manager trusts `X-Real-IP` from any private address, so a client could pick the IP that the login limits of the apps see. Run this once, after the `infra` stack is up:
+
+```sh
+sudo docker exec nginx-proxy-manager sh -c 'mkdir -p /data/nginx/custom && echo "set_real_ip_from 127.0.0.1;" > /data/nginx/custom/server_proxy.conf && nginx -s reload'
+```
+
 ### Publish a private app
 
 Private apps go through Nginx Proxy Manager and are not added to the tunnel.
@@ -184,6 +190,13 @@ Private apps go through Nginx Proxy Manager and are not added to the tunnel.
 5. Test the domain from the LAN or the VPN.
 
 ### wg-easy
+
+The host has to load the IPv6 firewall modules at boot: the container can't load them, and without them it restarts in a loop.
+
+```sh
+printf 'ip6table_filter\nip6table_nat\n' | sudo tee /etc/modules-load.d/wg-easy.conf
+sudo modprobe -a ip6table_filter ip6table_nat
+```
 
 In its first-run setup and settings:
 
@@ -269,9 +282,22 @@ Anything reachable from the internet goes through a Cloudflare Tunnel, run by `c
 
 The tunnel is created in Cloudflare under **Networking → Tunnels**, with the `cloudflared` connector. Its token goes in `TUNNEL_TOKEN` of the `infra` stack.
 
+### Block private addresses
+
+After deploying the `infra` stack, which creates `public_network`, install the rule from [`firewall/`](../firewall). It's applied again every time Docker starts:
+
+```sh
+sudo install -m 755 firewall/public-isolation.sh /usr/local/bin/public-isolation
+sudo install -m 644 firewall/public-isolation.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now public-isolation.service
+```
+
+If `public_network` is ever deleted and created again, run `sudo systemctl restart public-isolation`. Containers there resolve names through the server's DNS servers, so those have to be public ones.
+
 ### Publish an app to the internet
 
-Public apps live isolated in `public_network`, which the `infra` stack creates. `cloudflared` is only there, so a compromised public app can't reach the containers on `local_network` by name (admin panels, automati, private apps). The isolation has limits: public apps see each other and can reach the LAN and the server's published ports.
+Public apps live isolated in `public_network`, which the `infra` stack creates. `cloudflared` is only there, so a compromised public app can't reach the containers on `local_network` by name (admin panels, automati, private apps). A host firewall rule also stops them from opening connections to private addresses, so they can't reach the LAN, the server itself or its published ports either; public apps do see each other.
 
 1. Deploy the stack and connect it only to `public_network`, declared as external. It needs no `ports:`, no proxy host in Nginx Proxy Manager and no certificate.
 2. The app must have its own login or a Cloudflare Access policy: the route is open to anyone. Admin panels and automati are never published. The only app without either is `crewi`: party games with no accounts, started only to play, with `mem_limit` capping what a stranger can use.
