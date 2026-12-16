@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# shellcheck disable=SC2154  # variables come from harness.sh
+# What reaches Telegram.
+
+volume v_app/app/_data/file.txt
+volume v_portainer/portainer_data/_data/file.txt
+
+message() { sed -n '/^text=/,$p' "$work/curl.log" | sed '1s/^text=//'; }
+
+run VOLUMES_DIR="$work/v_app" STUB_RSYNC_EXIT=23
+check "$status" 23 "exit code when rsync fails"
+check "$(alerts)" 1 "alerts when rsync fails"
+has curl.log "copiar los vol" "alert does not name the failed step"
+grep -qx 'https://api.telegram.org/bottoken/sendMessage' "$work/curl.log" || fail "Telegram URL"
+grep -qx 'chat_id=1' "$work/curl.log" || fail "chat_id"
+grep -q '^text=' "$work/curl.log" || fail "text field"
+
+long=$(printf '%05000d' 0)
+for _ in 1 2 3 4 5; do echo "$long"; done > "$work/stderr.txt"
+echo "<x> & y $long" >> "$work/stderr.txt"
+run VOLUMES_DIR="$work/v_app" STUB_RSYNC_EXIT=23 STUB_RSYNC_STDERR="$work/stderr.txt"
+check "$(alerts)" 1 "alerts with long stderr"
+has curl.log '&lt;x&gt; &amp; y' "stderr is not HTML escaped"
+[ "$(message | wc -c)" -lt 4096 ] || fail "message is too long for Telegram"
+
+# an odd ascii prefix makes both byte limits fall in the middle of a two-byte character
+wide="x$(printf '%01000d' 0 | sed 's/0/ñ/g')"
+printf '%s\n%s\n' "$wide" "$wide" > "$work/stderr.txt"
+run VOLUMES_DIR="$work/v_app" LC_ALL=C STUB_RSYNC_EXIT=23 STUB_RSYNC_STDERR="$work/stderr.txt"
+check "$status" 23 "exit code with long non-ASCII stderr"
+check "$(alerts)" 1 "alerts with long non-ASCII stderr"
+has curl.log 'xññ' "non-ASCII stderr is missing"
+iconv -f utf-8 -t utf-8 "$work/curl.log" >/dev/null 2>&1 || fail "alert is not valid UTF-8"
+
+run VOLUMES_DIR="$work/v_app" STUB_FIND_FAIL=1
+check "$status" 1 "exit code when find fails"
+check "$(alerts)" 1 "alerts when find fails"
+
+for step in backup forget check; do
+  run VOLUMES_DIR="$work/v_app" STUB_RESTIC_FAIL=$step
+  check "$status" 1 "exit code when restic $step fails"
+  check "$(alerts)" 1 "alerts when restic $step fails"
+done
+
+run VOLUMES_DIR="$work/v_portainer" STUB_RSYNC_EXIT=23 STUB_DOCKER_START_FAIL=1
+check "$status" 23 "exit code when portainer cannot be restarted"
+check "$(alerts)" 2 "alerts when portainer cannot be restarted"
+has curl.log 'Portainer quedó detenido' "no alert about portainer staying stopped"
+has run.log 'docker: simulated start failure' "reason of the failed start is not logged"
+check "$(ls -A "$work/tmp")" "" "temp files left behind"
+[ ! -e "$work/staging" ] || fail "staging left behind"
+
+printf 'RESTIC_REPOSITORY=x\n' > "$work/no-telegram.env"
+prepare "$work/no-telegram.env"
+run VOLUMES_DIR="$work/v_app" STUB_RSYNC_EXIT=23
+check "$status" 23 "exit code without Telegram variables"
+prepare

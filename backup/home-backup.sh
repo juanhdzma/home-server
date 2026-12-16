@@ -42,6 +42,11 @@ escape_html() {
   sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g'
 }
 
+clip() {
+  # cut counts bytes on Ubuntu; a split character makes Telegram reject the whole message
+  cut -c1-"$1" | { iconv -c -f utf-8 -t utf-8 || true; } | escape_html
+}
+
 is_report_day() {
   [ "${REPORT:-}" = 1 ] || [ "$(TZ=$TIMEZONE date +%u)" = 7 ]
 }
@@ -99,8 +104,8 @@ on_error() {
   # tee copies stderr asynchronously; give it a moment to flush the last error lines
   sleep 1
   lines=$(grep -v '^$' "$ERROR_LOG" | tail -n 6 || true)
-  reason=$(tail -n 1 <<<"$lines" | escape_html | cut -c1-200)
-  context=$(sed '$d' <<<"$lines" | escape_html | cut -c1-300)
+  reason=$(tail -n 1 <<<"$lines" | clip 200)
+  context=$(sed '$d' <<<"$lines" | clip 300)
   step=$(step_of "$command")
   advice=$(advice_for "$(tr '[:upper:]' '[:lower:]' <<<"$lines")")
   notify "$(printf '💾 <b>Backup en home-server</b>\n<code>%s</code>\n\n🔴 Falló al %s\n%s\n\n<pre>$ %s%s\n%s</pre>' \
@@ -120,13 +125,21 @@ on_signal() {
 
 cleanup() {
   if [ "$container_stopped" = 1 ]; then
-    docker start "$STOPPED_FOR_COPY" >/dev/null 2>&1 || true
+    docker start "$STOPPED_FOR_COPY" >/dev/null ||
+      notify "$(printf '💾 <b>Backup en home-server</b>\n<code>%s</code>\n\n🔴 Portainer quedó detenido: no pude volver a prenderlo.\nEn el server corre <code>sudo docker start portainer</code> y revisa el motivo con <code>journalctl -u home-backup</code>' "$(now)")"
   fi
   rm -rf "$STAGING" "$ERROR_LOG" "$FILE_LIST" "$SNAPSHOT"
 }
 trap 'on_error "$BASH_COMMAND"' ERR
 trap cleanup EXIT
 trap on_signal TERM INT
+
+# a live volume can swap a file or folder for a symlink while rsync copies it, and we write as root
+resolves_inside() {
+  python3 -I -c 'import os, sys
+path, root = map(os.path.realpath, sys.argv[1:])
+print("yes" if path.startswith(root + os.sep) else "no")' "$1" "$2"
+}
 
 is_sqlite() {
   head -c 15 "$1" 2>/dev/null | cmp -s - <(printf 'SQLite format 3')
@@ -144,6 +157,11 @@ copy_volume() {
   while IFS= read -r -d '' file; do
     relative=${file#"$source"/}
     if is_sqlite "$file"; then
+      inside=$(resolves_inside "$STAGING/$name/$relative" "$STAGING/$name")
+      if [ "$inside" != yes ]; then
+        printf 'skipped %q: it resolves outside staging\n' "$STAGING/$name/$relative" >&2
+        continue
+      fi
       # volume file names are untrusted: never put them inside a sqlite3 dot-command
       rm -f "$SNAPSHOT"
       sqlite3 -cmd '.timeout 30000' "$file" ".backup '$SNAPSHOT'"
@@ -171,9 +189,14 @@ for source in "$VOLUMES_DIR"/*/_data; do
   fi
 done
 
+# removes stale locks only; if it fails, the backup below fails too and alerts
+restic unlock --quiet || true
 restic backup "$STAGING" --tag nightly --host home-server --quiet
 restic forget --keep-daily 7 --keep-weekly 4 --keep-monthly 6 --prune --quiet
 restic check --quiet
+if [ -n "${HEALTHCHECK_URL:-}" ]; then
+  curl -fsS -m 10 --retry 3 "$HEALTHCHECK_URL" >/dev/null || true
+fi
 
 if is_report_day; then
   report
