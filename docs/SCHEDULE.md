@@ -37,16 +37,6 @@ sudo systemctl start home-backup.service
 sudo systemctl enable --now home-backup.timer
 ```
 
-### Missed-run alert
-
-Telegram only hears from a run that starts. To also be told when no backup finishes (timer disabled, broken env file, server off), create a check in [healthchecks.io](https://healthchecks.io):
-
-1. Add a check with a **Period** of 1 day and a **Grace Time** of 6 hours, the same as `TimeoutStartSec` in `home-backup.service`.
-2. In its integrations, choose where the alert arrives (email or Telegram).
-3. Copy the ping URL and set it in `/etc/home-backup.env`: `HEALTHCHECK_URL="https://hc-ping.com/<uuid>"`.
-
-The script pings it only after the upload, the cleanup of old copies and `restic check` all succeed. A failed ping doesn't fail the backup. Left empty, nothing is sent.
-
 ### Change it
 
 Edit the files in [`backup/`](../backup) and, from your computer, run `bash backup/sync.sh`. It runs the failure-alert test, copies the script, service and timer to the server, installs them and reloads systemd; it never touches `/etc/home-backup.env`. Set `HOME_SERVER=user@host` if the server address changes. To do the same by hand on the server, run only the two `install` lines for the script and the units, then `sudo systemctl daemon-reload`. Don't run the whole [Install](#install) block on a server that already has backups: it overwrites `/etc/home-backup.env` with the placeholders from `example.env`. Retention is in `home-backup.sh`, the schedule in `home-backup.timer`, and the credentials and `EXCLUDE_VOLUMES` in `/etc/home-backup.env`.

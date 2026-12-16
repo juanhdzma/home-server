@@ -3,7 +3,7 @@
 # Shared by backup/test-failure-alert.sh: command stubs and helpers. Expects $script.
 
 work=$(mktemp -d)
-unset REPORT EXCLUDE_VOLUMES HEALTHCHECK_URL
+unset REPORT EXCLUDE_VOLUMES
 trap 'rm -rf "$work"' EXIT
 real_rsync=$(command -v rsync)
 real_mktemp=$(command -v mktemp)
@@ -18,11 +18,6 @@ stub() {
 
 stub curl <<'STUB'
 printf '%s\n' "$@" >> "$work/curl.log"
-for last; do :; done
-case "$last" in
-  text=*) ;;
-  *) echo "ping $last" >> "$work/events.log"; exit "${STUB_PING_EXIT:-0}" ;;
-esac
 STUB
 stub rsync <<STUB
 # macOS rsync runs itself again through PATH for local copies
@@ -99,7 +94,6 @@ fail() { echo "FAIL: $1"; sed "s/^/  | /" "$work/run.log"; exit 1; }
 check() { [ "$1" = "$2" ] || fail "$3 (expected $2, got $1)"; }
 has() { grep -qF -- "$2" "$work/$1" || fail "$3"; }
 alerts() { grep -c '/sendMessage$' "$work/curl.log" || true; }
-pings() { grep -c '^ping ' "$work/events.log" || true; }
 backups() { grep -c '^restic [^ ]* backup ' "$work/events.log" || true; }
 steps() { sed -E 's/^(rsync) .*/\1/; s/^(restic) [^ ]+ ([a-z]+).*/\1 \2/' "$work/events.log"; }
 

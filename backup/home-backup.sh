@@ -194,9 +194,6 @@ restic unlock --quiet || true
 restic backup "$STAGING" --tag nightly --host home-server --quiet
 restic forget --keep-daily 7 --keep-weekly 4 --keep-monthly 6 --prune --quiet
 restic check --quiet
-if [ -n "${HEALTHCHECK_URL:-}" ]; then
-  curl -fsS -m 10 --retry 3 "$HEALTHCHECK_URL" >/dev/null || true
-fi
 
 if is_report_day; then
   report
