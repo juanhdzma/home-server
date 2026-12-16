@@ -3,6 +3,7 @@ services:
     image: ghcr.io/juanhdzma/crewi:latest
     container_name: crewi
     restart: unless-stopped
+    mem_limit: 256m
     security_opt:
       - no-new-privileges:true
     cap_drop:

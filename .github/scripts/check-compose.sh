@@ -3,7 +3,7 @@ set -euo pipefail
 
 SHIPS_HEALTHCHECK='["ghcr.io/juanhdzma/crewi","ghcr.io/juanhdzma/fondi","ghcr.io/juanhdzma/moni","pihole/pihole","ghcr.io/wg-easy/wg-easy","nickfedor/watchtower"]'
 ALLOWED_BIND_MOUNTS='["/var/run/docker.sock"]'
-SERVICE_KEY_ORDER="image container_name restart security_opt cap_drop cap_add sysctls network_mode command environment ports volumes networks healthcheck"
+SERVICE_KEY_ORDER="image container_name restart mem_limit security_opt cap_drop cap_add sysctls network_mode command environment ports volumes networks healthcheck"
 
 failed=0
 report() {
@@ -31,6 +31,8 @@ RULES='
     (if .healthcheck == null and (ships_healthcheck | not) then "\($name): needs a healthcheck, its image does not ship one" else empty end),
     (if .healthcheck != null and ships_healthcheck then "\($name): repeats the healthcheck its image already ships" else empty end),
     (if any(.volumes[]?; .type == "bind" and ([.source] - $binds | length) > 0) then "\($name): bind mount outside the allowed list" else empty end),
+    (if only_public and any(.volumes[]?; .type == "bind") then "\($name): public service must not have bind mounts" else empty end),
+    (if .privileged == true then "\($name): privileged is not allowed" else empty end),
     (if drops_all and low_port and ((.sysctls // {}) | has("net.ipv4.ip_unprivileged_port_start") | not)
       then "\($name): port below 1024 needs sysctl net.ipv4.ip_unprivileged_port_start=0" else empty end)
   ),

@@ -42,6 +42,12 @@ run_case() {
   fi
 }
 
+public() { sed 's/local_network/public_network/'; }
+no_cap_drop() { grep -v -e cap_drop -e '- ALL'; }
+second_service() {
+  after '- local_network' '  second:\n    image: ghcr.io/juanhdzma/crewi:latest\n    container_name: nope\n    security_opt:\n      - no-new-privileges:true\n    cap_drop:\n      - ALL\n    networks:\n      - local_network'
+}
+
 run_case valid '' cat
 run_case container-name 'container_name must equal' "grep -v container_name"
 run_case no-new-privileges 'missing no-new-privileges' "grep -v -e security_opt -e no-new-privileges"
@@ -63,5 +69,23 @@ run_case env-unbraced '$FOO must be written as' "after '- ALL' '    environment:
 run_case env-escaped '' "after '- ALL' '    environment:\n      A: \$\${FOO} \$\$BAR'"
 run_case rules-crash 'compose rules could not run' "sed 's#image: .*#build: .#'"
 run_case invalid-yaml 'docker compose config failed' "{ cat; echo '  : : bad'; }"
+run_case key-order-mem-limit 'app: mem_limit is out of order' "after '- local_network' '    mem_limit: 256m'"
+mkdir -p "$work/second-stack/zz"
+base | grep -v container_name > "$work/second-stack/zz/docker-compose.yml"
+run_case second-stack 'FAIL zz/docker-compose.yml: app: container_name must equal' cat
+run_case second-service 'second: container_name must equal' second_service
+run_case second-bind 'app: bind mount outside the allowed list' "after '- ALL' '    volumes:\n      - /var/run/docker.sock:/var/run/docker.sock\n      - /etc:/zz-etc'"
+run_case second-volume-name 'volume more: must not set name' "after '- ALL' '    volumes:\n      - data:/data\n      - more:/more' | { cat; printf 'volumes:\\n  data:\\n  more:\\n    name: custom\\n'; }"
+run_case second-low-port 'app: port below 1024 needs sysctl' "after '- ALL' '    ports:\n      - \"8080:8080\"\n      - \"80:80\"'"
+run_case cap-drop-partial 'app: missing cap_drop ALL' "sed 's/- ALL/- NET_RAW/'"
+run_case no-new-privileges-false 'app: missing no-new-privileges' "sed 's/privileges:true/privileges:false/'"
+run_case cap-drop-public 'app: missing cap_drop ALL' "no_cap_drop | public | sed 's#ghcr.io/juanhdzma/crewi#ghcr.io/other/app#'"
+run_case cap-drop-cloudflared 'app: missing cap_drop ALL' "no_cap_drop | sed 's#ghcr.io/juanhdzma/crewi#cloudflare/cloudflared#'"
+run_case off-local-network 'app: must be on local_network' "sed 's/local_network/other/'"
+run_case bridge-mode 'app: must be on local_network' "grep -v -e '- local_network' -e '    networks:' | after '- ALL' '    network_mode: bridge'"
+run_case env-allows-empty '${A?x} must be written as' "after '- ALL' '    environment:\n      A: \${A?x}'" 'A=x'
+run_case env-empty-literal 'B is in example.env but not required' "after '- ALL' '    environment:\n      B: \"\"'" 'B=1'
+run_case public-bind 'app: public service must not have bind mounts' "public | after '- ALL' '    volumes:\n      - /var/run/docker.sock:/var/run/docker.sock'"
+run_case privileged 'app: privileged is not allowed' "after '- ALL' '    privileged: true'"
 
 echo "ok: check-compose catches every rule"

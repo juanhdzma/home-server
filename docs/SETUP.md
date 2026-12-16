@@ -274,7 +274,7 @@ The tunnel is created in Cloudflare under **Networking → Tunnels**, with the `
 Public apps live isolated in `public_network`, which the `infra` stack creates. `cloudflared` is only there, so a compromised public app can't reach the containers on `local_network` by name (admin panels, automati, private apps). The isolation has limits: public apps see each other and can reach the LAN and the server's published ports.
 
 1. Deploy the stack and connect it only to `public_network`, declared as external. It needs no `ports:`, no proxy host in Nginx Proxy Manager and no certificate.
-2. The app must have its own login or a Cloudflare Access policy: the route is open to anyone. Admin panels and automati are never published.
+2. The app must have its own login or a Cloudflare Access policy: the route is open to anyone. Admin panels and automati are never published. The only app without either is `crewi`: party games with no accounts, started only to play, with `mem_limit` capping what a stranger can use.
 3. If the hostname already has a DNS record in Cloudflare, delete it.
 4. In Cloudflare: **Networking > Tunnels > home-server > Routes > Add route > Published application**.
 

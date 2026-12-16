@@ -12,6 +12,7 @@ services:
     image: ghcr.io/juanhdzma/app:latest
     container_name: app
     restart: unless-stopped
+    mem_limit: 256m
     security_opt:
       - no-new-privileges:true
     cap_drop:
@@ -47,12 +48,13 @@ volumes:
 
 ## Conventions
 
-- **Order:** `image`, `container_name`, `restart`, security keys, `network_mode`, `command`, `environment`, `ports`, `volumes`, `networks`, `healthcheck`. At the top level: `services`, `networks`, `volumes`.
+- **Order:** `image`, `container_name`, `restart`, `mem_limit`, security keys, `network_mode`, `command`, `environment`, `ports`, `volumes`, `networks`, `healthcheck`. At the top level: `services`, `networks`, `volumes`.
 - **`container_name`** is explicit and equals the service name.
 - **`restart`:** `unless-stopped`. Portainer is the exception (`always`), because it is applied by hand.
+- **`mem_limit`:** caps the memory of a service that strangers can make grow, like `crewi`.
 - **`environment`** is a map (`KEY: value`), not a list.
 - **Variables:** a stack that uses them has a versioned `example.env` with sample values and an ignored `stack.env` with the real ones. Every variable in `stack.env` is required in the compose as `${VAR:?VAR is required}`, never with an empty default, so the deploy fails if one is missing.
-- **Security:** every service sets `no-new-privileges:true`. Own apps, `cloudflared`, `watchtower` and anything public add `cap_drop: [ALL]`. `cap_add` and `sysctls` only when the service can't work without them. If an app listens on a port below 1024 without being root, add the sysctl `net.ipv4.ip_unprivileged_port_start=0` instead of giving capabilities back.
+- **Security:** every service sets `no-new-privileges:true`. Own apps, `cloudflared`, `watchtower` and anything public add `cap_drop: [ALL]`. `cap_add` and `sysctls` only when the service can't work without them. If an app listens on a port below 1024 without being root, add the sysctl `net.ipv4.ip_unprivileged_port_start=0` instead of giving capabilities back. `privileged: true` is never allowed, and a service published to the internet has no bind mounts, not even the Docker socket.
 - **`ports`:** only when something outside Docker has to reach the service. Admin UIs bind `127.0.0.1`. Apps behind Nginx Proxy Manager publish none.
 - **`volumes`:** named volumes with the shortest logical name, declared without `name:`. Compose already adds the stack as a prefix.
 - **`networks`:** every service joins the external `local_network`, except those with `network_mode: host` and those published to the internet, which join only `public_network`, next to `cloudflared`.
