@@ -48,12 +48,13 @@ echo "docker $*" >> "$work/events.log"
 [ "$1" != start ] || [ -z "${STUB_DOCKER_START_FAIL:-}" ] || { echo "docker: simulated start failure" >&2; exit 1; }
 STUB
 stub date <<'STUB'
-[ "$1" = +%u ] && { echo 3; exit 0; }
+[ "$1" = +%u ] && { echo "${STUB_WEEKDAY:-3}"; exit 0; }
 exec /bin/date "$@"
 STUB
 stub restic <<'STUB'
 echo "restic $RESTIC_REPOSITORY $*" >> "$work/events.log"
 [ "$1" != backup ] || cp -R "$2" "$work/snapshot"
+[ "$1" != stats ] || echo '{"total_size":1500000,"snapshots_count":3}'
 [ "$1" != "${STUB_RESTIC_FAIL:-}" ]
 STUB
 stub mktemp <<STUB

@@ -55,3 +55,27 @@ prepare "$work/no-telegram.env"
 run VOLUMES_DIR="$work/v_app" STUB_RSYNC_EXIT=23
 check "$status" 23 "exit code without Telegram variables"
 prepare
+
+usage='1.5 MB en uso · 3 snapshots'
+run VOLUMES_DIR="$work/v_app" STUB_WEEKDAY=7
+check "$(alerts)" 1 "messages on Sunday"
+has curl.log "$usage" "Sunday report without usage"
+run VOLUMES_DIR="$work/v_app" STUB_WEEKDAY=3
+check "$(alerts)" 0 "messages on Wednesday"
+run VOLUMES_DIR="$work/v_app" REPORT=1
+has curl.log "$usage" "REPORT=1 does not send the report"
+run VOLUMES_DIR="$work/v_app" REPORT=1 STUB_RESTIC_FAIL=stats
+has curl.log 'No pude leer el uso' "report when stats fails"
+run VOLUMES_DIR="$work/v_app" STUB_WEEKDAY=7 STUB_RSYNC_EXIT=23
+check "$(alerts)" 2 "alert and report on a failed Sunday"
+
+for broken in 'EXCLUDE_VOLUMES=first second' 'RESTIC_PASSWORD=ab$unset_variable' 'EXCLUDE_VOLUMES="first'; do
+  printf 'TELEGRAM_BOT_TOKEN=token\nTELEGRAM_CHAT_ID=1\n%s\n' "$broken" > "$work/broken.env"
+  prepare "$work/broken.env"
+  run VOLUMES_DIR="$work/v_app"
+  [ "$status" != 0 ] || fail "broken env ($broken) succeeds"
+  check "$(alerts)" 1 "alerts with a broken env ($broken)"
+  has curl.log 'No pude arrancar' "alert does not explain the broken env ($broken)"
+  grep -qx 'chat_id=1' "$work/curl.log" || fail "chat_id with a broken env ($broken)"
+done
+prepare

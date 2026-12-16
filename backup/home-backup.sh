@@ -1,12 +1,29 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-source /etc/home-backup.env
+ENV_FILE=/etc/home-backup.env
+TIMEZONE=America/Bogota
+
+now() {
+  TZ=$TIMEZONE date '+%Y-%m-%d %H:%M'
+}
+
+notify() {
+  curl -fsS -m 20 "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN:-}/sendMessage" \
+    --data-urlencode "chat_id=${TELEGRAM_CHAT_ID:-}" \
+    --data-urlencode "parse_mode=HTML" \
+    --data-urlencode "text=$1" >/dev/null || true
+}
+
+# anything failing before the traps below would stop the backup without a word
+eval "$(grep '^TELEGRAM_' "$ENV_FILE")" 2>/dev/null || true
+trap 'notify "$(printf "💾 <b>Backup en home-server</b>\n<code>%s</code>\n\n🔴 No pude arrancar. Revisa %s y <code>journalctl -u home-backup</code>" "$(now)" "$ENV_FILE")"; exit 1' EXIT
+source "$ENV_FILE"
 export RESTIC_REPOSITORY RESTIC_PASSWORD AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_DEFAULT_REGION
 
 export RESTIC_CACHE_DIR=/var/cache/restic
 exec 9>/run/lock/home-backup.lock
-flock -n 9 || { echo "home-backup is already running" >&2; exit 1; }
+flock -n 9 || { trap - EXIT; echo "home-backup is already running" >&2; exit 1; }
 VOLUMES_DIR="${VOLUMES_DIR:-/var/lib/docker/volumes}"
 EXCLUDE_VOLUMES=" ${EXCLUDE_VOLUMES:-} "
 STAGING=/var/tmp/home-backup
@@ -25,19 +42,6 @@ for pattern in "${EXCLUDES[@]}"; do
   rsync_excludes+=(--exclude "$pattern")
   find_excludes+=(! -name "$pattern")
 done
-TIMEZONE=America/Bogota
-
-now() {
-  TZ=$TIMEZONE date '+%Y-%m-%d %H:%M'
-}
-
-notify() {
-  curl -fsS -m 20 "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN:-}/sendMessage" \
-    --data-urlencode "chat_id=${TELEGRAM_CHAT_ID:-}" \
-    --data-urlencode "parse_mode=HTML" \
-    --data-urlencode "text=$1" >/dev/null || true
-}
-
 escape_html() {
   sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g'
 }
