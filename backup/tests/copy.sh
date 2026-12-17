@@ -53,6 +53,7 @@ if command -v sqlite3 >/dev/null; then
   echo stale > "$work/v_quote/q/_data/it's.db-journal"
   run VOLUMES_DIR="$work/v_quote" STUB_SQLITE_REAL="$real_sqlite3"
   check "$status" 0 "exit code with a quote in a database name"
-  check "$("$real_sqlite3" "$work/snapshot/q/it's.db" 'select x from t')" 1 "rows in the copied database"
+  # opening the database with sqlite3 deletes a stale journal, so look for it first
   check "$(/usr/bin/find "$work/snapshot" -name '*-journal')" "" "journals left next to a sqlite snapshot"
+  check "$("$real_sqlite3" "$work/snapshot/q/it's.db" 'select x from t')" 1 "rows in the copied database"
 fi

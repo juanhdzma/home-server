@@ -53,7 +53,7 @@ clip() {
 }
 
 is_report_day() {
-  [ "${REPORT:-}" = 1 ] || [ "$(TZ=$TIMEZONE date +%u)" = 7 ]
+  [ "$(TZ=$TIMEZONE date +%u)" = 7 ]
 }
 
 report() {
@@ -176,6 +176,12 @@ copy_volume() {
     fi
   done < "$FILE_LIST"
 }
+
+# a full run would replace and prune today's good snapshot, so an on-demand report must not back up
+if [ "${REPORT:-}" = 1 ]; then
+  report
+  exit 0
+fi
 
 rm -rf "$STAGING"
 mkdir -p "$STAGING"

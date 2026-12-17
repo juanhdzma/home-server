@@ -64,6 +64,9 @@ run VOLUMES_DIR="$work/v_app" STUB_WEEKDAY=3
 check "$(alerts)" 0 "messages on Wednesday"
 run VOLUMES_DIR="$work/v_app" REPORT=1
 has curl.log "$usage" "REPORT=1 does not send the report"
+check "$status" 0 "exit code of REPORT=1"
+check "$(backups)" 0 "REPORT=1 must not upload a snapshot"
+check "$(grep -c -e '^rsync' -e 'restic [^ ]* forget' "$work/events.log" || true)" 0 "REPORT=1 must not copy volumes or prune"
 run VOLUMES_DIR="$work/v_app" REPORT=1 STUB_RESTIC_FAIL=stats
 has curl.log 'No pude leer el uso' "report when stats fails"
 run VOLUMES_DIR="$work/v_app" STUB_WEEKDAY=7 STUB_RSYNC_EXIT=23
