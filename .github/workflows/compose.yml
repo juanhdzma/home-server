@@ -13,9 +13,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Lint the backup script
-        run: shellcheck -S warning backup/home-backup.sh backup/test-failure-alert.sh backup/sync.sh backup/tests/*.sh firewall/public-isolation.sh .github/scripts/check-compose.sh .github/scripts/test-check-compose.sh
+        run: shellcheck -S warning backup/home-backup.sh backup/test-failure-alert.sh backup/sync.sh backup/tests/*.sh firewall/public-isolation.sh firewall/test-public-isolation.sh .github/scripts/check-compose.sh .github/scripts/test-check-compose.sh
       - name: Test the backup failure alert
         run: bash backup/test-failure-alert.sh
+      - name: Test the public isolation rules
+        run: bash firewall/test-public-isolation.sh
       - name: Test the compose checks
         run: bash .github/scripts/test-check-compose.sh
       - name: Check the compose rules
