@@ -8,6 +8,7 @@ services:
     cap_drop:
       - ALL
     environment:
+      API_KEY: ${API_KEY:?API_KEY is required}
       TUYA_KEY_FAN: ${TUYA_KEY_FAN:?TUYA_KEY_FAN is required}
       TUYA_KEY_LIGHT: ${TUYA_KEY_LIGHT:?TUYA_KEY_LIGHT is required}
       TUYA_KEY_CURTAIN: ${TUYA_KEY_CURTAIN:?TUYA_KEY_CURTAIN is required}
