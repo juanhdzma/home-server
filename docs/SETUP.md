@@ -154,6 +154,7 @@ Each private web UI gets a proxy host in Nginx Proxy Manager, created as in [Pub
 | `automati` | `http` | `automati` | `8000` |
 | `fondi` | `http` | `fondi` | `8000` |
 | `moni` | `http` | `moni` | `80` |
+| `publi` | `http` | `publi` | `80` |
 
 Certificates use a DNS challenge with a Cloudflare API token limited to the domain's zone, with `Zone:Read` and `DNS:Edit` (the **Edit zone DNS** template).
 

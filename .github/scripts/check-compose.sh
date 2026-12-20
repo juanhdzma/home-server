@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-SHIPS_HEALTHCHECK='["ghcr.io/juanhdzma/crewi","ghcr.io/juanhdzma/fondi","ghcr.io/juanhdzma/moni","ghcr.io/juanhdzma/nufi-page","pihole/pihole","ghcr.io/wg-easy/wg-easy","nickfedor/watchtower"]'
+SHIPS_HEALTHCHECK='["ghcr.io/juanhdzma/crewi","ghcr.io/juanhdzma/fondi","ghcr.io/juanhdzma/moni","ghcr.io/juanhdzma/nufi-page","ghcr.io/juanhdzma/publi","pihole/pihole","ghcr.io/wg-easy/wg-easy","nickfedor/watchtower"]'
 PUBLISHED_ON_ALL_INTERFACES='["nginx-proxy-manager","wg-easy","portainer"]'
 ALLOWED_BIND_MOUNTS='["/var/run/docker.sock"]'
 SERVICE_KEY_ORDER="image container_name restart mem_limit security_opt cap_drop cap_add sysctls network_mode command environment ports volumes networks healthcheck"
