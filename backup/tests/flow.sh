@@ -26,6 +26,10 @@ check "$(grep -c '^docker start portainer' "$work/events.log")" 1 "portainer res
 run VOLUMES_DIR="$work/v_app" STUB_RSYNC_EXIT=23
 check "$(grep -c '^docker' "$work/events.log" || true)" 0 "docker calls without portainer"
 
+mkdir -p "$work/staging" && echo old > "$work/staging/left-by-a-crash.txt"
+run VOLUMES_DIR="$work/v_app"
+check "$(/usr/bin/find "$work/snapshot" -name left-by-a-crash.txt | wc -l | tr -d ' ')" 0 "staging left by a crashed run goes into the snapshot"
+
 run VOLUMES_DIR="$work/v_app" STUB_RSYNC_EXIT=24
 check "$status" 0 "exit code when a file vanishes during rsync"
 check "$(alerts)" 0 "alerts when a file vanishes during rsync"
@@ -43,7 +47,9 @@ script_pid=$!
 set +m
 for _ in $(seq 50); do grep -q '^rsync' "$work/events.log" && break; sleep 0.1; done
 kill -TERM -- "-$script_pid"
-wait "$script_pid" || true
+status=0
+wait "$script_pid" || status=$?
+check "$status" 143 "exit code when the backup is terminated"
 check "$(alerts)" 1 "alerts when the backup is terminated"
 has events.log "docker start portainer" "portainer not restarted after SIGTERM"
 

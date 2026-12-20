@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2034,SC2120,SC2154  # used by or set in the files that source this one
-# Shared by backup/test-failure-alert.sh: command stubs and helpers. Expects $script.
+# Shared by backup/tests/run.sh: command stubs and helpers. Expects $script.
 
 work=$(mktemp -d)
 unset REPORT EXCLUDE_VOLUMES
@@ -34,6 +34,11 @@ for last; do :; done
 STUB
 stub sqlite3 <<'STUB'
 [ -z "${STUB_SQLITE_REAL:-}" ] || exec "$STUB_SQLITE_REAL" "$@"
+if [ -n "${STUB_SQLITE_VANISH:-}" ]; then
+  rm -f "$3"
+  : > "$3"
+  exit 0
+fi
 echo "$3 $4" >> "$work/sqlite3.log"
 dest=${4#*\'}
 echo snapshot > "${dest%\'}"

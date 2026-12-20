@@ -29,6 +29,16 @@ check "$status" 1 "exit code when sqlite3 fails"
 check "$(alerts)" 1 "alerts when sqlite3 fails"
 check "$(backups)" 0 "restic backup after a failed sqlite3"
 
+volume v_race/vol/_data/gone.db 'SQLite format 3'
+volume v_race/vol/_data/kept.db 'SQLite format 3'
+printf 'mkdir -p %s/new\nprintf "SQLite format 3" > %s/new/born.db\n' "$work/v_race/vol/_data" "$work/v_race/vol/_data" > "$work/born.sh"
+run VOLUMES_DIR="$work/v_race" STUB_RSYNC_AFTER="$work/born.sh"
+check "$status" 0 "exit code with a database created after rsync"
+check "$(cat "$work/snapshot/vol/new/born.db")" snapshot "database created after rsync"
+run VOLUMES_DIR="$work/v_race" STUB_SQLITE_VANISH=1
+check "$status" 0 "exit code with a database deleted during the copy"
+check "$(/usr/bin/find "$work/v_race" -name '*.db' | wc -l | tr -d ' ')" 0 "empty databases recreated in the live volume"
+
 volume v_link/vol/_data/file.db 'SQLite format 3'
 volume v_link/vol/_data/sub/inner.db 'SQLite format 3'
 volume v_link/vol/_data/ok.db 'SQLite format 3'
@@ -57,3 +67,10 @@ if command -v sqlite3 >/dev/null; then
   check "$(/usr/bin/find "$work/snapshot" -name '*-journal')" "" "journals left next to a sqlite snapshot"
   check "$("$real_sqlite3" "$work/snapshot/q/it's.db" 'select x from t')" 1 "rows in the copied database"
 fi
+
+volume v_sibling/vol/_data/sub/inner.db 'SQLite format 3'
+printf 'mkdir -p %s/vol-evil\nrm -rf "$1/sub"\nln -s %s/vol-evil "$1/sub"\n' "$work/staging" "$work/staging" > "$work/sibling.sh"
+run VOLUMES_DIR="$work/v_sibling" STUB_RSYNC_AFTER="$work/sibling.sh"
+check "$status" 0 "exit code with a symlink to a sibling of the volume folder"
+check "$(/usr/bin/find "$work/snapshot/vol-evil" -type f | wc -l | tr -d ' ')" 0 "database written into a sibling folder of staging"
+has run.log "vol/sub/inner.db: it resolves outside staging" "sibling folder is not logged"

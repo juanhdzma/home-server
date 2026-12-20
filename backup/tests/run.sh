@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-dir=$(cd "$(dirname "$0")" && pwd)
+dir=$(cd "$(dirname "$0")/.." && pwd)
 # shellcheck disable=SC2034  # read by the sourced parts
 script=${1:-$dir/home-backup.sh}
 

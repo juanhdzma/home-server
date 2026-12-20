@@ -5,7 +5,7 @@ host=${HOME_SERVER:-juanhdzma@192.168.78.250}
 dir=$(cd "$(dirname "$0")" && pwd)
 ssh_opts=(-o RemoteCommand=none -o RequestTTY=no)
 
-bash "$dir/test-failure-alert.sh"
+bash "$dir/tests/run.sh"
 
 remote=$(ssh "${ssh_opts[@]}" "$host" mktemp -d)
 scp -q "${ssh_opts[@]}" "$dir"/home-backup.sh "$dir"/home-backup.service "$dir"/home-backup.timer "$host:$remote/"

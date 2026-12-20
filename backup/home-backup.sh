@@ -16,8 +16,15 @@ notify() {
 }
 
 # anything failing before the traps below would stop the backup without a word
+backup_message() {
+  local format=$1
+  shift
+  # shellcheck disable=SC2059  # callers pass literal formats
+  printf "💾 <b>Backup en home-server</b>\n<code>%s</code>\n\n$format" "$(now)" "$@"
+}
+
 eval "$(grep '^TELEGRAM_' "$ENV_FILE")" 2>/dev/null || true
-trap 'notify "$(printf "💾 <b>Backup en home-server</b>\n<code>%s</code>\n\n🔴 No pude arrancar. Revisa %s y <code>journalctl -u home-backup</code>" "$(now)" "$ENV_FILE")"; exit 1' EXIT
+trap 'notify "$(backup_message "🔴 No pude arrancar. Revisa %s y <code>journalctl -u home-backup</code>" "$ENV_FILE")"; exit 1' EXIT
 # shellcheck source=/dev/null
 source "$ENV_FILE"
 export RESTIC_REPOSITORY RESTIC_PASSWORD AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_DEFAULT_REGION
@@ -69,7 +76,7 @@ for unit in ("B", "KB", "MB", "GB"):
 snapshots = stats["snapshots_count"]
 print(f"{size:.1f} {unit} en uso · {snapshots} snapshots")
 ') || usage="No pude leer el uso"
-  notify "$(printf '💾 <b>Backup en home-server</b>\n<code>%s</code>\n\n📊 %s' "$(now)" "$usage")"
+  notify "$(backup_message '📊 %s' "$usage")"
 }
 
 step_of() {
@@ -113,8 +120,8 @@ on_error() {
   context=$(sed '$d' <<<"$lines" | clip 300)
   step=$(step_of "$command")
   advice=$(advice_for "$(tr '[:upper:]' '[:lower:]' <<<"$lines")")
-  notify "$(printf '💾 <b>Backup en home-server</b>\n<code>%s</code>\n\n🔴 Falló al %s\n%s\n\n<pre>$ %s%s\n%s</pre>' \
-    "$(now)" "$step" "$advice" "$(escape_html <<<"$command")" "${context:+$'\n'$context}" "${reason:-sin mensaje de error}")"
+  notify "$(backup_message '🔴 Falló al %s\n%s\n\n<pre>$ %s%s\n%s</pre>' \
+    "$step" "$advice" "$(escape_html <<<"$command")" "${context:+$'\n'$context}" "${reason:-sin mensaje de error}")"
   if is_report_day; then
     report || true
   fi
@@ -123,7 +130,7 @@ on_error() {
 on_signal() {
   if [ "$alerted" = 0 ]; then
     alerted=1
-    notify "$(printf '💾 <b>Backup en home-server</b>\n<code>%s</code>\n\n🔴 Se interrumpió antes de terminar (reinicio, detención o tiempo límite)' "$(now)")"
+    notify "$(backup_message '🔴 Se interrumpió antes de terminar (reinicio, detención o tiempo límite)')"
   fi
   exit 143
 }
@@ -131,7 +138,7 @@ on_signal() {
 cleanup() {
   if [ "$container_stopped" = 1 ]; then
     docker start "$STOPPED_FOR_COPY" >/dev/null ||
-      notify "$(printf '💾 <b>Backup en home-server</b>\n<code>%s</code>\n\n🔴 Portainer quedó detenido: no pude volver a prenderlo.\nEn el server corre <code>sudo docker start portainer</code> y revisa el motivo con <code>journalctl -u home-backup</code>' "$(now)")"
+      notify "$(backup_message '🔴 Portainer quedó detenido: no pude volver a prenderlo.\nEn el server corre <code>sudo docker start portainer</code> y revisa el motivo con <code>journalctl -u home-backup</code>')"
   fi
   rm -rf "$STAGING" "$ERROR_LOG" "$FILE_LIST" "$SNAPSHOT"
 }
@@ -169,7 +176,15 @@ copy_volume() {
       fi
       # volume file names are untrusted: never put them inside a sqlite3 dot-command
       rm -f "$SNAPSHOT"
-      sqlite3 -cmd '.timeout 30000' "$file" ".backup '$SNAPSHOT'"
+      sqlite_status=0
+      sqlite3 -cmd '.timeout 30000' "$file" ".backup '$SNAPSHOT'" || sqlite_status=$?
+      if [ ! -s "$file" ]; then
+        # deleted after the check: sqlite3 recreated it empty in the live volume
+        rm -f "$file"
+        continue
+      fi
+      [ "$sqlite_status" = 0 ] || { on_error "sqlite3 $file"; exit "$sqlite_status"; }
+      mkdir -p "$(dirname "$STAGING/$name/$relative")"
       # a journal copied by rsync would be replayed over the snapshot on restore
       rm -f "$STAGING/$name/$relative-journal"
       cat "$SNAPSHOT" > "$STAGING/$name/$relative"
