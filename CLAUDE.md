@@ -13,7 +13,7 @@ Before creating or editing a `docker-compose.yml`, read [docs/TEMPLATE.md](docs/
 
 ## Publishing an app
 
-The steps are in [docs/SETUP.md](docs/SETUP.md): [to the internet](docs/PUBLIC.md#publish-an-app-to-the-internet) and [private, over LAN and VPN](docs/SETUP.md#publish-a-private-app). Rules that are not negotiable:
+The steps are in [docs/PUBLIC.md](docs/PUBLIC.md#publish-an-app-to-the-internet) (to the internet) and [docs/SETUP.md](docs/SETUP.md#publish-a-private-app) (private, over LAN and VPN). Rules that are not negotiable:
 
 - Only publish through the `home-server` Cloudflare Tunnel; the router never opens `80` or `443`.
 - A public app goes only in `public_network`, next to `cloudflared`, and has its own login or a Cloudflare Access policy. Admin panels and automati are never published. The only exception is crewi, explained in [docs/PUBLIC.md](docs/PUBLIC.md#publish-an-app-to-the-internet).
