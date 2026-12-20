@@ -40,7 +40,7 @@
 **Apps**
 
 - automati, an HTTP API for personal automations: the house, Telegram messages and Scriptable widgets
-- fondi, moni and crewi, built and published from their own repos
+- fondi, moni, crewi and nufi-page, built and published from their own repos
 - libredb as a web database client
 
 ## How do I…
@@ -74,10 +74,11 @@ Everything runs on one host, `192.168.78.250`. Each stack is a git stack in Port
 | `dbms` | libredb |
 | [`automati`](https://github.com/juanhdzma/automati) | HTTP API for personal automations |
 | [`crewi`](https://github.com/juanhdzma/crewi) | Browser party games for remote teams |
+| [`nufi-page`](https://github.com/juanhdzma/nufi-page) | Personal landing page at `nufi.com.co` |
 | [`fondi`](https://github.com/juanhdzma/fondi) | Dashboard for a shared investment pool |
 | [`moni`](https://github.com/juanhdzma/moni) | Personal finance tracker |
 
-The four linked stacks are my own apps: each is built from its repo and published to GitHub Container Registry.
+The five linked stacks are my own apps: each is built from its repo and published to GitHub Container Registry.
 
 To rebuild the server from scratch, follow [docs/SETUP.md](docs/SETUP.md).
 

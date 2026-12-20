@@ -1,0 +1,15 @@
+services:
+  nufi-page:
+    image: ghcr.io/juanhdzma/nufi-page:latest
+    container_name: nufi-page
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    networks:
+      - public_network
+
+networks:
+  public_network:
+    external: true
