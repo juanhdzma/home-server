@@ -16,7 +16,7 @@ Run the steps in order. Each section explains what the block does, then gives th
 9. [journald size cap](#journald-size-cap)
 10. [Scheduled tasks and backups](#scheduled-tasks-and-backups)
 11. [Router](#router)
-12. [Public apps](#public-apps)
+12. [Public apps](PUBLIC.md)
 
 ## Adapting to your network
 
@@ -123,7 +123,7 @@ Then deploy every other folder as a stack, one by one. Start with `infra`: it cr
    | Environment variables | **Load variables from .env file** and pick that folder's `stack.env` |
 
 3. **Deploy the stack.** Images come from Docker Hub and GitHub Container Registry, and all of them are public, so no registry credentials are needed.
-4. If it needs a domain, publish it as described in [Configure the apps](#configure-the-apps) or [Public apps](#public-apps).
+4. If it needs a domain, publish it as described in [Configure the apps](#configure-the-apps) or [Public apps](PUBLIC.md).
 
 To change a stack later, push the change and use **Pull and redeploy** in Portainer. Its environment variables stay as they were.
 
@@ -275,42 +275,3 @@ Outside the server, on the router (`192.168.78.1`):
 - **DHCP reservations** for the devices automati controls by IP: fan `192.168.78.2`, curtain `192.168.78.3`, light `192.168.78.4` and TV `192.168.78.25`. A new device needs its own reservation.
 
 Private `*.nufi.com.co` domains resolve in public DNS to `192.168.78.250`, a private IP: they only work from the LAN or the VPN. Their certificates are issued with a Cloudflare DNS challenge, so they need no open port either.
-
-## Public apps
-
-Anything reachable from the internet goes through a Cloudflare Tunnel, run by `cloudflared` in the `infra` stack. It connects outwards, so the router forwards nothing for it. Today only `crewi` is public.
-
-The tunnel is created in Cloudflare under **Networking → Tunnels**, with the `cloudflared` connector. Its token goes in `TUNNEL_TOKEN` of the `infra` stack.
-
-### Block private addresses
-
-After deploying the `infra` stack, which creates `public_network`, install the rule from [`firewall/`](../firewall). It's applied again every time Docker starts:
-
-```sh
-sudo install -m 755 firewall/public-isolation.sh /usr/local/bin/public-isolation
-sudo install -m 644 firewall/public-isolation.service /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable --now public-isolation.service
-```
-
-If `public_network` is ever deleted and created again, run `sudo systemctl restart public-isolation`. Containers there resolve names through the server's DNS servers, so those have to be public ones.
-
-### Publish an app to the internet
-
-Public apps live isolated in `public_network`, which the `infra` stack creates. `cloudflared` is only there, so a compromised public app can't reach the containers on `local_network` by name (admin panels, automati, private apps). A host firewall rule also stops them from opening connections to private addresses, so they can't reach the LAN, the server itself or its published ports either; public apps do see each other.
-
-1. Deploy the stack and connect it only to `public_network`, declared as external. It needs no `ports:`, no proxy host in Nginx Proxy Manager and no certificate.
-2. The app must have its own login or a Cloudflare Access policy: the route is open to anyone. Admin panels and automati are never published. The only app without either is `crewi`: party games with no accounts, started only to play, with `mem_limit` capping what a stranger can use.
-3. If the hostname already has a DNS record in Cloudflare, delete it.
-4. In Cloudflare: **Networking > Tunnels > home-server > Routes > Add route > Published application**.
-
-   | Field | Value |
-   |---|---|
-   | Subdomain | The app's name, a single level |
-   | Domain | `nufi.com.co` |
-   | Path | Empty |
-   | Service URL | `http://<container_name>:<internal port>` |
-
-5. Test the hostname from mobile data, without the VPN.
-
-`infra` doesn't need a redeploy. To take an app off the internet, delete its route.

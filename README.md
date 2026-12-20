@@ -90,6 +90,7 @@ Stacks that need secrets ship an `example.env`. How to fill it in and load it is
 | Doc | Read it when |
 |---|---|
 | [Setup](docs/SETUP.md) | You're rebuilding the server or changing host config outside Docker |
+| [Public apps](docs/PUBLIC.md) | You want to publish an app to the internet through the Cloudflare Tunnel, or take one off |
 | [Scheduled tasks](docs/SCHEDULE.md) | You want to know what runs on its own and when, or need to install, change or restore the backup, or force an image update |
 | [Compose template](docs/TEMPLATE.md) | You're writing or reviewing a `docker-compose.yml`: the rules, the key order and the format |
 
@@ -98,7 +99,7 @@ Stacks that need secrets ship an `example.env`. How to fill it in and load it is
 Built for a trusted home network, not the public internet.
 
 - **Only WireGuard needs an open port.** The router only has to forward `51820/udp`. Private domains resolve to a private IP, so they only work from the LAN or the VPN.
-- **Public apps go through a Cloudflare Tunnel.** Only the hostnames declared in the tunnel are reachable, and public apps run on their own network, apart from everything private, as described in [Public apps](docs/SETUP.md#public-apps).
+- **Public apps go through a Cloudflare Tunnel.** Only the hostnames declared in the tunnel are reachable, and public apps run on their own network, apart from everything private, as described in [Public apps](docs/PUBLIC.md).
 - **Secrets never reach the repo.** They live in `stack.env` (gitignored) and in each stack's environment variables in Portainer.
 
 ---

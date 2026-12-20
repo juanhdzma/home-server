@@ -78,6 +78,9 @@ networks:
     external: true
   public_network:
     name: public_network
+    ipam:
+      config:
+        - subnet: 172.18.0.0/16
   vpn:
     name: vpn_wg
     driver: bridge
