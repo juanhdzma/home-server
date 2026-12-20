@@ -2,7 +2,7 @@
 
 Step 12 of [SETUP](SETUP.md): publishing apps to the internet through the Cloudflare Tunnel.
 
-Anything reachable from the internet goes through a Cloudflare Tunnel, run by `cloudflared` in the `infra` stack. It connects outwards, so the router forwards nothing for it. Today `crewi` and `nufi-page` are public.
+Anything reachable from the internet goes through a Cloudflare Tunnel, run by `cloudflared` in the `infra` stack. It connects outwards, so the router forwards nothing for it. Today `crewi`, `nufi-page` and `publi` are public.
 
 The tunnel is created in Cloudflare under **Networking → Tunnels**, with the `cloudflared` connector. Its token goes in `TUNNEL_TOKEN` of the `infra` stack.
 
@@ -24,7 +24,7 @@ The `public_network` subnet is fixed in `infra/docker-compose.yml` because the r
 Public apps live isolated in `public_network`, which the `infra` stack creates. `cloudflared` is only there, so a compromised public app can't reach the containers on `local_network` by name (admin panels, automati, private apps). A host firewall rule also stops them from opening connections to private addresses, so they can't reach the LAN, the server itself or its published ports either; public apps do see each other.
 
 1. Deploy the stack and connect it only to `public_network`, declared as external. It needs no `ports:`, no proxy host in Nginx Proxy Manager and no certificate.
-2. The app must have its own login or a Cloudflare Access policy: the route is open to anyone. Admin panels and automati are never published. The only apps without either are `crewi`, party games with no accounts, started only to play, with `mem_limit` capping what a stranger can use, and `nufi-page`, a static site with no state or admin.
+2. The app must have its own login or a Cloudflare Access policy: the route is open to anyone. Admin panels and automati are never published. The only apps without either are `crewi`, party games with no accounts, started only to play, with `mem_limit` capping what a stranger can use, and `nufi-page` and `publi`, static sites with no state or admin.
 3. If the hostname already has a DNS record in Cloudflare, delete it.
 4. In Cloudflare: **Networking > Tunnels > home-server > Routes > Add route > Published application**.
 
