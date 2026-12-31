@@ -34,11 +34,14 @@ for last; do :; done
 STUB
 stub sqlite3 <<'STUB'
 [ -z "${STUB_SQLITE_REAL:-}" ] || exec "$STUB_SQLITE_REAL" "$@"
-if [ -n "${STUB_SQLITE_VANISH:-}" ]; then
+[ "$1" = -readonly ] || { echo "sqlite3 must open live databases read-only" >&2; exit 98; }
+shift
+if [ -n "${STUB_SQLITE_GONE:-}" ]; then
   rm -f "$3"
-  : > "$3"
-  exit 0
+  echo "Error: unable to open database \"$3\"" >&2
+  exit 1
 fi
+[ -z "${STUB_SQLITE_RECREATED:-}" ] || : > "$3"
 echo "$3 $4" >> "$work/sqlite3.log"
 dest=${4#*\'}
 echo snapshot > "${dest%\'}"
@@ -46,6 +49,12 @@ echo snapshot > "${dest%\'}"
 STUB
 stub find <<'STUB'
 [ -z "${STUB_FIND_FAIL:-}" ] || { echo "find: simulated failure" >&2; exit 1; }
+if [ -n "${STUB_FIND_RACE:-}" ]; then
+  case " $* " in
+    *" -ignore_readdir_race "*) ;;
+    *) echo "find: '$1/gone': No such file or directory" >&2; exit 1 ;;
+  esac
+fi
 exec /usr/bin/find "$@"
 STUB
 stub docker <<'STUB'

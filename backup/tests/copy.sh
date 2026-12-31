@@ -35,9 +35,15 @@ printf 'mkdir -p %s/new\nprintf "SQLite format 3" > %s/new/born.db\n' "$work/v_r
 run VOLUMES_DIR="$work/v_race" STUB_RSYNC_AFTER="$work/born.sh"
 check "$status" 0 "exit code with a database created after rsync"
 check "$(cat "$work/snapshot/vol/new/born.db")" snapshot "database created after rsync"
-run VOLUMES_DIR="$work/v_race" STUB_SQLITE_VANISH=1
+run VOLUMES_DIR="$work/v_race" STUB_SQLITE_RECREATED=1
+check "$status" 0 "exit code with a database the app recreated during the copy"
+check "$(/usr/bin/find "$work/v_race" -name '*.db' | wc -l | tr -d ' ')" 3 "databases the app recreated were deleted from the live volume"
+rm -rf "$work/v_race"
+volume v_race/vol/_data/gone.db 'SQLite format 3'
+run VOLUMES_DIR="$work/v_race" STUB_SQLITE_GONE=1
 check "$status" 0 "exit code with a database deleted during the copy"
-check "$(/usr/bin/find "$work/v_race" -name '*.db' | wc -l | tr -d ' ')" 0 "empty databases recreated in the live volume"
+check "$(alerts)" 0 "alerts when a database is deleted during the copy"
+check "$(/usr/bin/find "$work/v_race" -name '*.db' | wc -l | tr -d ' ')" 0 "deleted databases recreated in the live volume"
 
 volume v_link/vol/_data/file.db 'SQLite format 3'
 volume v_link/vol/_data/sub/inner.db 'SQLite format 3'
@@ -60,12 +66,19 @@ if command -v sqlite3 >/dev/null; then
   real_sqlite3=$(command -v sqlite3)
   mkdir -p "$work/v_quote/q/_data"
   "$real_sqlite3" "$work/v_quote/q/_data/it's.db" 'create table t(x); insert into t values (1)'
-  echo stale > "$work/v_quote/q/_data/it's.db-journal"
+  : > "$work/v_quote/q/_data/it's.db-journal"
   run VOLUMES_DIR="$work/v_quote" STUB_SQLITE_REAL="$real_sqlite3"
   check "$status" 0 "exit code with a quote in a database name"
-  # opening the database with sqlite3 deletes a stale journal, so look for it first
   check "$(/usr/bin/find "$work/snapshot" -name '*-journal')" "" "journals left next to a sqlite snapshot"
   check "$("$real_sqlite3" "$work/snapshot/q/it's.db" 'select x from t')" 1 "rows in the copied database"
+  check "$(/usr/bin/find "$work/v_quote" -name '*-journal' -size 0 | wc -l | tr -d ' ')" 1 "the backup touched the live journal"
+
+  # only the app may roll back its hot journal; the backup must alert instead
+  echo hot > "$work/v_quote/q/_data/it's.db-journal"
+  run VOLUMES_DIR="$work/v_quote" STUB_SQLITE_REAL="$real_sqlite3"
+  check "$status" 1 "exit code with a hot journal"
+  check "$(alerts)" 1 "alerts with a hot journal"
+  check "$(cat "$work/v_quote/q/_data/it's.db-journal")" hot "the backup rolled back the live journal"
 fi
 
 volume v_sibling/vol/_data/sub/inner.db 'SQLite format 3'

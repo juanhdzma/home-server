@@ -165,7 +165,7 @@ copy_volume() {
     # 24: a file vanished while copying, expected on live volumes
     [ "$status" = 24 ] || { on_error "rsync $source/"; exit "$status"; }
   }
-  find "$source" -type f "${find_excludes[@]}" -print0 > "$FILE_LIST"
+  find "$source" -ignore_readdir_race -type f "${find_excludes[@]}" -print0 > "$FILE_LIST"
   while IFS= read -r -d '' file; do
     relative=${file#"$source"/}
     if is_sqlite "$file"; then
@@ -177,13 +177,12 @@ copy_volume() {
       # volume file names are untrusted: never put them inside a sqlite3 dot-command
       rm -f "$SNAPSHOT"
       sqlite_status=0
-      sqlite3 -cmd '.timeout 30000' "$file" ".backup '$SNAPSHOT'" || sqlite_status=$?
-      if [ ! -s "$file" ]; then
-        # deleted after the check: sqlite3 recreated it empty in the live volume
-        rm -f "$file"
-        continue
+      sqlite3 -readonly -cmd '.timeout 30000' "$file" ".backup '$SNAPSHOT'" || sqlite_status=$?
+      if [ "$sqlite_status" != 0 ]; then
+        [ -e "$file" ] || continue
+        on_error "sqlite3 $file"
+        exit "$sqlite_status"
       fi
-      [ "$sqlite_status" = 0 ] || { on_error "sqlite3 $file"; exit "$sqlite_status"; }
       mkdir -p "$(dirname "$STAGING/$name/$relative")"
       # a journal copied by rsync would be replayed over the snapshot on restore
       rm -f "$STAGING/$name/$relative-journal"

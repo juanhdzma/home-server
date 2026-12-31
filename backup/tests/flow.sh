@@ -35,6 +35,11 @@ check "$status" 0 "exit code when a file vanishes during rsync"
 check "$(alerts)" 0 "alerts when a file vanishes during rsync"
 check "$(backups)" 1 "snapshot taken when a file vanishes"
 
+run VOLUMES_DIR="$work/v_app" STUB_FIND_RACE=1
+check "$status" 0 "exit code when a folder vanishes while listing the volume"
+check "$(alerts)" 0 "alerts when a folder vanishes while listing the volume"
+check "$(backups)" 1 "snapshot taken when a folder vanishes while listing the volume"
+
 run VOLUMES_DIR="$work/v_app" STUB_RESTIC_FAIL=unlock
 check "$status" 0 "exit code when restic unlock fails"
 check "$(alerts)" 0 "alerts when restic unlock fails"
