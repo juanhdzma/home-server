@@ -13,7 +13,8 @@ services:
       - npm:/data
       - certificates:/etc/letsencrypt
     networks:
-      - local_network
+      local_network:
+        ipv4_address: 172.21.255.250
     healthcheck:
       test: ["CMD", "/usr/bin/check-health"]
       interval: 30s

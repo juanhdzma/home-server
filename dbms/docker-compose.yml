@@ -7,6 +7,8 @@ services:
       - no-new-privileges:true
     environment:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?ADMIN_PASSWORD is required}
+      STORAGE_PROVIDER: sqlite
+      STORAGE_SQLITE_PATH: /app/data/libredb-storage.db
     volumes:
       - data:/app/data
     networks:
