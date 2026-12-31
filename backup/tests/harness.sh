@@ -58,8 +58,21 @@ fi
 exec /usr/bin/find "$@"
 STUB
 stub docker <<'STUB'
+if [ "$1 $2" = "network inspect" ]; then
+  [ "$3" = public_network ] && [ -z "${STUB_NO_PUBLIC_NETWORK:-}" ] || { echo "Error: No such network: $3" >&2; exit 1; }
+  echo 172.18.0.0/16
+  exit 0
+fi
 echo "docker $*" >> "$work/events.log"
 [ "$1" != start ] || [ -z "${STUB_DOCKER_START_FAIL:-}" ] || { echo "docker: simulated start failure" >&2; exit 1; }
+STUB
+stub iptables <<'STUB'
+echo "$*" >> "$work/iptables.log"
+case " $* " in
+  *" -C DOCKER-USER -j PUBLIC-ISOLATION "*|*" -C PUBLIC-ISOLATION -s 172.18.0.0/16 -d 192.168.0.0/16 -m conntrack --ctstate NEW -j DROP "*|*" -C INPUT -s 172.18.0.0/16 -m conntrack --ctstate NEW -j DROP "*)
+    [ "${STUB_IPTABLES_MISSING:-}" != "$3" ] ;;
+  *) exit 1 ;;
+esac
 STUB
 stub date <<'STUB'
 [ "$1" = +%u ] && { echo "${STUB_WEEKDAY:-3}"; exit 0; }
@@ -96,6 +109,7 @@ reset_logs() {
   : > "$work/curl.log"
   : > "$work/events.log"
   : > "$work/sqlite3.log"
+  : > "$work/iptables.log"
 }
 
 run() {

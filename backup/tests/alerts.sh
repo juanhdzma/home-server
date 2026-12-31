@@ -32,6 +32,19 @@ check "$(alerts)" 1 "alerts with long non-ASCII stderr"
 has curl.log 'xññ' "non-ASCII stderr is missing"
 iconv -f utf-8 -t utf-8 "$work/curl.log" >/dev/null 2>&1 || fail "alert is not valid UTF-8"
 
+run VOLUMES_DIR="$work/v_app"
+check "$(alerts)" 0 "alerts with the public isolation rules loaded"
+check "$(grep -c -- '^-w -C ' "$work/iptables.log")" 3 "public isolation rules checked"
+for chain in DOCKER-USER PUBLIC-ISOLATION INPUT; do
+  run VOLUMES_DIR="$work/v_app" STUB_IPTABLES_MISSING=$chain
+  check "$status" 0 "exit code without the $chain public isolation rule"
+  check "$(alerts)" 1 "alerts without the $chain public isolation rule"
+  has curl.log "firewall de las apps públicas" "alert without the $chain rule does not name the firewall"
+  check "$(backups)" 1 "snapshot taken without the $chain public isolation rule"
+done
+run VOLUMES_DIR="$work/v_app" STUB_NO_PUBLIC_NETWORK=1
+check "$(alerts)" 1 "alerts without public_network"
+
 run VOLUMES_DIR="$work/v_app" STUB_FIND_FAIL=1
 check "$status" 1 "exit code when find fails"
 check "$(alerts)" 1 "alerts when find fails"

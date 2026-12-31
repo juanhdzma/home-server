@@ -8,7 +8,7 @@ now() {
   TZ=$TIMEZONE date '+%Y-%m-%d %H:%M'
 }
 
-notify() {
+send_telegram() {
   curl -fsS -m 20 "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN:-}/sendMessage" \
     --data-urlencode "chat_id=${TELEGRAM_CHAT_ID:-}" \
     --data-urlencode "parse_mode=HTML" \
@@ -24,7 +24,7 @@ backup_message() {
 }
 
 eval "$(grep '^TELEGRAM_' "$ENV_FILE")" 2>/dev/null || true
-trap 'notify "$(backup_message "🔴 No pude arrancar. Revisa %s y <code>journalctl -u home-backup</code>" "$ENV_FILE")"; exit 1' EXIT
+trap 'send_telegram "$(backup_message "🔴 No pude arrancar. Revisa %s y <code>journalctl -u home-backup</code>" "$ENV_FILE")"; exit 1' EXIT
 # shellcheck source=/dev/null
 source "$ENV_FILE"
 export RESTIC_REPOSITORY RESTIC_PASSWORD AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_DEFAULT_REGION
@@ -76,7 +76,7 @@ for unit in ("B", "KB", "MB", "GB"):
 snapshots = stats["snapshots_count"]
 print(f"{size:.1f} {unit} en uso · {snapshots} snapshots")
 ') || usage="No pude leer el uso"
-  notify "$(backup_message '📊 %s' "$usage")"
+  send_telegram "$(backup_message '📊 %s' "$usage")"
 }
 
 step_of() {
@@ -120,7 +120,7 @@ on_error() {
   context=$(sed '$d' <<<"$lines" | clip 300)
   step=$(step_of "$command")
   advice=$(advice_for "$(tr '[:upper:]' '[:lower:]' <<<"$lines")")
-  notify "$(backup_message '🔴 Falló al %s\n%s\n\n<pre>$ %s%s\n%s</pre>' \
+  send_telegram "$(backup_message '🔴 Falló al %s\n%s\n\n<pre>$ %s%s\n%s</pre>' \
     "$step" "$advice" "$(escape_html <<<"$command")" "${context:+$'\n'$context}" "${reason:-sin mensaje de error}")"
   if is_report_day; then
     report || true
@@ -130,7 +130,7 @@ on_error() {
 on_signal() {
   if [ "$alerted" = 0 ]; then
     alerted=1
-    notify "$(backup_message '🔴 Se interrumpió antes de terminar (reinicio, detención o tiempo límite)')"
+    send_telegram "$(backup_message '🔴 Se interrumpió antes de terminar (reinicio, detención o tiempo límite)')"
   fi
   exit 143
 }
@@ -138,7 +138,7 @@ on_signal() {
 cleanup() {
   if [ "$container_stopped" = 1 ]; then
     docker start "$STOPPED_FOR_COPY" >/dev/null ||
-      notify "$(backup_message '🔴 Portainer quedó detenido: no pude volver a prenderlo.\nEn el server corre <code>sudo docker start portainer</code> y revisa el motivo con <code>journalctl -u home-backup</code>')"
+      send_telegram "$(backup_message '🔴 Portainer quedó detenido: no pude volver a prenderlo.\nEn el server corre <code>sudo docker start portainer</code> y revisa el motivo con <code>journalctl -u home-backup</code>')"
   fi
   rm -rf "$STAGING" "$ERROR_LOG" "$FILE_LIST" "$SNAPSHOT"
 }
@@ -151,6 +151,14 @@ resolves_inside() {
   python3 -I -c 'import os, sys
 path, root = map(os.path.realpath, sys.argv[1:])
 print("yes" if path.startswith(root + os.sep) else "no")' "$1" "$2"
+}
+
+public_isolation_loaded() {
+  local subnet
+  subnet=$(docker network inspect public_network -f '{{(index .IPAM.Config 0).Subnet}}') &&
+    iptables -w -C DOCKER-USER -j PUBLIC-ISOLATION &&
+    iptables -w -C PUBLIC-ISOLATION -s "$subnet" -d 192.168.0.0/16 -m conntrack --ctstate NEW -j DROP &&
+    iptables -w -C INPUT -s "$subnet" -m conntrack --ctstate NEW -j DROP
 }
 
 is_sqlite() {
@@ -196,6 +204,9 @@ if [ "${REPORT:-}" = 1 ]; then
   report
   exit 0
 fi
+
+public_isolation_loaded 2>/dev/null ||
+  send_telegram "$(backup_message '🔴 El firewall de las apps públicas no está cargado: pueden llegar a la LAN y al server.\nCorre <code>sudo systemctl restart public-isolation</code> y revisa <code>journalctl -u public-isolation</code>')"
 
 rm -rf "$STAGING"
 mkdir -p "$STAGING"
