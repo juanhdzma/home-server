@@ -17,7 +17,7 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now public-isolation.service public-isolation.timer
 ```
 
-The rule also blocks the home's public IP, because the router answers its admin there too. That IP changes, so the timer runs the script again every 15 minutes; if the lookup fails, the previous public IP rule stays.
+The rule also blocks the home's public IP, because the router answers its admin there too. That IP changes, so the timer runs the script again every 15 minutes; if the lookup fails, the previous public IP rule stays, and the nightly backup alerts if that rule is missing. After a reboot the public apps start with Docker a fraction of a second before the rule loads; that window is accepted. To update the rule after editing `firewall/`, run `bash backup/sync.sh`.
 
 The `public_network` subnet is fixed in `infra/docker-compose.yml` because the rule is built from it, so recreating the network keeps the rule valid. If you change the subnet, run `sudo systemctl restart public-isolation`. Containers there resolve names through the server's DNS servers, so those have to be public ones.
 
