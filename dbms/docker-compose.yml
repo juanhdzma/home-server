@@ -9,6 +9,7 @@ services:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?ADMIN_PASSWORD is required}
       STORAGE_PROVIDER: sqlite
       STORAGE_SQLITE_PATH: /app/data/libredb-storage.db
+      STORAGE_ENCRYPTION_REQUIRE_V2: "true"
     volumes:
       - data:/app/data
     networks:
