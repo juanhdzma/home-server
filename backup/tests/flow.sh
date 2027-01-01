@@ -50,6 +50,32 @@ run VOLUMES_DIR="$work/v_portainer" STUB_DOCKER_START_FAIL=1
 has curl.log "Portainer quedó detenido" "alert when portainer can't start after its copy"
 check "$(backups)" 0 "snapshot taken with portainer stopped"
 
+run VOLUMES_DIR="$work/v_portainer" STUB_DOCKER_STOP_FAIL=1
+[ "$status" != 0 ] || fail "exit code when portainer can't be stopped"
+check "$(alerts)" 1 "alerts when portainer can't be stopped"
+check "$(backups)" 0 "snapshot taken with portainer running"
+
+# a signal between docker stop and the copy must still start portainer again
+reset_logs
+set -m
+env VOLUMES_DIR="$work/v_portainer" STUB_DOCKER_STOP_HANG=1 PATH="$work/bin:$PATH" bash "$work/run.sh" >"$work/run.log" 2>&1 &
+script_pid=$!
+set +m
+for _ in $(seq 50); do grep -q '^docker stop' "$work/events.log" && break; sleep 0.1; done
+kill -TERM -- "-$script_pid"
+status=0
+wait "$script_pid" || status=$?
+check "$status" 143 "exit code when terminated during docker stop"
+has events.log "docker start portainer" "portainer left stopped after SIGTERM during docker stop"
+
+run VOLUMES_DIR="$work/v_portainer" STUB_DOCKER_STOPPED=1
+check "$status" 0 "exit code with Docker stopped"
+check "$(alerts)" 1 "alerts with Docker stopped"
+has curl.log "Docker está detenido" "alert does not say Docker is stopped"
+check "$(grep -c '^docker' "$work/events.log" || true)" 0 "docker calls that would wake a stopped Docker"
+check "$(backups)" 0 "snapshot taken with Docker stopped"
+[ ! -s "$work/firewall.log" ] || fail "firewall check runs with Docker stopped"
+
 reset_logs
 set -m
 env VOLUMES_DIR="$work/v_portainer" STUB_RSYNC_HANG=1 STUB_DOCKER_START_FAIL=1 PATH="$work/bin:$PATH" bash "$work/run.sh" >"$work/run.log" 2>&1 &

@@ -36,7 +36,12 @@ echo "restore \$*" >> $work/log
 cat > $work/restore
 exit "\${RESTORE_FAILS:-0}"
 STUB
-chmod +x "$work/docker" "$work/curl" "$work/iptables" "$work/iptables-restore"
+cat > "$work/systemctl" <<'STUB'
+#!/bin/sh
+[ "$*" = "is-active --quiet public-isolation.timer" ] || { echo "unexpected systemctl call: $*" >&2; exit 99; }
+[ -z "${TIMER_INACTIVE:-}" ] || exit 3
+STUB
+chmod +x "$work/docker" "$work/curl" "$work/iptables" "$work/iptables-restore" "$work/systemctl"
 
 run() { : > "$work/log"; : > "$work/restore"; env "$@" PATH="$work:$PATH" bash "$script"; }
 fail() { echo "FAIL: $1"; exit 1; }
@@ -93,5 +98,6 @@ for missing in "DOCKER-USER -j PUBLIC-ISOLATION" "INPUT -s $subnet" "-d 192.168.
   if checks MISSING_RULE="$missing"; then fail "check passes without '$missing'"; fi
 done
 if checks WAN_EMPTY=1; then fail "check passes with no public IP rule"; fi
+if checks TIMER_INACTIVE=1; then fail "check passes with the public IP timer stopped"; fi
 
 echo "ok: public isolation rules"

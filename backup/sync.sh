@@ -15,6 +15,7 @@ ssh "${ssh_opts[@]}" "$host" "cd '$remote' \
   && sudo install -m 755 public-isolation.sh /usr/local/bin/public-isolation \
   && sudo install -m 644 home-backup.service home-backup.timer public-isolation.service public-isolation.timer /etc/systemd/system/ \
   && sudo systemctl daemon-reload \
+  && sudo systemctl enable --now home-backup.timer public-isolation.timer \
   && sudo systemctl restart public-isolation.service \
   && sudo public-isolation check \
   && rm -rf '$remote'"

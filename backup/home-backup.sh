@@ -197,6 +197,12 @@ if [ "${REPORT:-}" = 1 ]; then
   exit 0
 fi
 
+# calling docker would start a Docker stopped on purpose through its socket
+if ! systemctl is-active --quiet docker.service; then
+  send_telegram "$(backup_message '⚠️ Docker está detenido, así que no hice el backup de esta noche.')"
+  exit 0
+fi
+
 public-isolation check >/dev/null 2>&1 ||
   send_telegram "$(backup_message '🔴 El firewall de las apps públicas no está cargado: pueden llegar a la LAN, al server o al router.\nCorre <code>sudo systemctl restart public-isolation</code> y revisa <code>journalctl -u public-isolation</code>')"
 

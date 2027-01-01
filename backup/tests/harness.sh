@@ -60,7 +60,13 @@ exec /usr/bin/find "$@"
 STUB
 stub docker <<'STUB'
 echo "docker $*" >> "$work/events.log"
+[ "$1" != stop ] || [ -z "${STUB_DOCKER_STOP_HANG:-}" ] || sleep 30
+[ "$1" != stop ] || [ -z "${STUB_DOCKER_STOP_FAIL:-}" ] || { echo "docker: simulated stop failure" >&2; exit 1; }
 [ "$1" != start ] || [ -z "${STUB_DOCKER_START_FAIL:-}" ] || { echo "docker: simulated start failure" >&2; exit 1; }
+STUB
+stub systemctl <<'STUB'
+[ "$*" = "is-active --quiet docker.service" ] || { echo "unexpected systemctl call: $*" >&2; exit 99; }
+[ -z "${STUB_DOCKER_STOPPED:-}" ] || exit 3
 STUB
 stub public-isolation <<'STUB'
 echo "$*" >> "$work/firewall.log"

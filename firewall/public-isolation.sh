@@ -18,6 +18,8 @@ private_rules() {
 }
 
 if [ "${1:-}" = check ]; then
+  # without the timer the public IP rule goes stale when the IP changes
+  systemctl is-active --quiet public-isolation.timer
   iptables -w -C DOCKER-USER -j "$chain"
   iptables -w -C "${input_rule[@]}"
   while read -ra rule; do

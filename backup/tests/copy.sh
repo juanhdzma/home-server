@@ -88,6 +88,14 @@ check "$status" 0 "exit code with a symlink to a sibling of the volume folder"
 check "$(/usr/bin/find "$work/snapshot/vol-evil" -type f | wc -l | tr -d ' ')" 0 "database written into a sibling folder of staging"
 has run.log "vol/sub/inner.db: it resolves outside staging" "sibling folder is not logged"
 
+volume v_block/app/_data/live.db 'SQLite format 3'
+# shellcheck disable=SC2016  # $1 is expanded by the rsync stub
+printf 'rm -f "$1/live.db"; mkdir "$1/live.db"\n' > "$work/block.sh"
+run VOLUMES_DIR="$work/v_block" STUB_RSYNC_AFTER="$work/block.sh"
+[ "$status" != 0 ] || fail "exit code when the sqlite copy can't be written"
+check "$(alerts)" 1 "alerts when the sqlite copy can't be written"
+check "$(backups)" 0 "snapshot taken without the sqlite copy"
+
 # a restore must bring back links, modes and dates, not just the bytes
 volume v_meta/app/_data/conf.txt conf
 volume v_meta/app/_data/app.db 'SQLite format 3'
