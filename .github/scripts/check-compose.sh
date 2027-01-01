@@ -41,7 +41,8 @@ RULES='
       then "\($name): port below 1024 needs sysctl net.ipv4.ip_unprivileged_port_start=0" else empty end)
   ),
   (if $project == "infra" then empty else (.networks // {} | to_entries[] | select(.value.external != true) | "network \(.key): must be external") end),
-  (.volumes // {} | to_entries[] | select(.value.name != ($project + "_" + .key)) | "volume \(.key): must not set name")
+  (.volumes // {} | to_entries[] | select(.value.name != ($project + "_" + .key)) | "volume \(.key): must not set name"),
+  (.volumes // {} | to_entries[] | select(.value.driver_opts != null) | "volume \(.key): driver_opts can hide a bind mount")
 '
 
 check_key_order() {

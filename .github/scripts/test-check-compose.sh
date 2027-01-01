@@ -90,6 +90,7 @@ run_case bridge-mode 'app: must be on local_network' "grep -v -e '- local_networ
 run_case env-allows-empty '${A?x} must be written as' "after '- ALL' '    environment:\n      A: \${A?x}'" 'A=x'
 run_case env-empty-literal 'B is in example.env but not required' "after '- ALL' '    environment:\n      B: \"\"'" 'B=1'
 run_case public-bind 'app: public service must not have bind mounts' "public | after '- ALL' '    volumes:\n      - /var/run/docker.sock:/var/run/docker.sock'"
+run_case volume-bind-opts 'volume data: driver_opts can hide a bind mount' "public | after '- ALL' '    volumes:\n      - data:/data' | { cat; printf 'volumes:\\n  data:\\n    driver_opts:\\n      type: none\\n      o: bind\\n      device: /etc\\n'; }"
 run_case privileged 'app: privileged is not allowed' "after '- ALL' '    privileged: true'"
 
 echo "ok: check-compose catches every rule"
