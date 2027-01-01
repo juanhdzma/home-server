@@ -85,6 +85,9 @@ base > "$work/stray-compose/zz/deep/compose.yaml"
 run_case stray-compose 'zz/deep/compose.yaml: compose files go in' cat
 mkdir -p "$work/stray-override/app"
 base > "$work/stray-override/app/docker-compose.override.yml"
+mkdir -p "$work/stray-github/.github/deploy"
+base > "$work/stray-github/.github/deploy/compose.yaml"
+run_case stray-github '.github/deploy/compose.yaml: compose files go in' cat
 run_case stray-override 'app/docker-compose.override.yml: compose files go in' cat
 run_case second-service 'second: container_name must equal' second_service
 run_case second-bind 'app: bind mount outside the allowed list' "after '- ALL' '    volumes:\n      - /var/run/docker.sock:/var/run/docker.sock\n      - /etc:/zz-etc'"
@@ -108,6 +111,13 @@ run_case env-list-same-indent 'app: environment must be a map' "after '- ALL' ' 
 run_case env-list 'app: environment must be a map' "after '- ALL' '    environment:\n      - A=1'"
 run_case published-on-any-address 'published ports must bind 127.0.0.1' "after '- ALL' '    ports:\n      - \"0.0.0.0:8080:8080\"'"
 run_case published-on-any-ipv6 'published ports must bind 127.0.0.1' "after '- ALL' '    ports:\n      - \"[::]:8080:8080\"'"
+rename() { sed "s/^  app:/  $1:/; s/container_name: app/container_name: $1/"; }
+run_case npm-admin-open 'nginx-proxy-manager: published ports must bind 127.0.0.1' "rename nginx-proxy-manager | after '- ALL' '    ports:\n      - \"8181:81\"'"
+run_case portainer-restart 'portainer: restart must be always' "rename portainer"
+run_case anonymous-volume 'app: anonymous volumes are not allowed' "after '- ALL' '    volumes:\n      - /data'"
+run_case crewi-mem-limit 'crewi: needs mem_limit' "rename crewi"
+run_case secret-host-file 'shadow: secrets and configs must not mount host files' "after '- ALL' '    secrets:\n      - shadow' | { cat; printf 'secrets:\\n  shadow:\\n    file: /etc/shadow\\n'; }"
+run_case config-host-file 'hosts: secrets and configs must not mount host files' "after '- ALL' '    configs:\n      - hosts' | { cat; printf 'configs:\\n  hosts:\\n    file: /etc/hosts\\n'; }"
 run_case privileged 'app: privileged is not allowed' "after '- ALL' '    privileged: true'"
 
 echo "ok: check-compose catches every rule"

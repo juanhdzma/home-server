@@ -2,7 +2,8 @@
 set -euo pipefail
 
 SHIPS_HEALTHCHECK='["ghcr.io/juanhdzma/automati","ghcr.io/juanhdzma/crewi","ghcr.io/juanhdzma/fondi","ghcr.io/juanhdzma/moni","ghcr.io/juanhdzma/nufi-page","ghcr.io/juanhdzma/publi","pihole/pihole","ghcr.io/wg-easy/wg-easy","nickfedor/watchtower"]'
-PUBLISHED_ON_ALL_INTERFACES='["nginx-proxy-manager","wg-easy","portainer"]'
+PUBLISHED_ON_ALL_INTERFACES='["nginx-proxy-manager:80","nginx-proxy-manager:443","wg-easy:51820","portainer:9443"]'
+NEEDS_MEM_LIMIT='["crewi"]'
 ALLOWED_BIND_MOUNTS='["/var/run/docker.sock"]'
 SERVICE_KEY_ORDER="image container_name restart mem_limit security_opt cap_drop cap_add sysctls network_mode command environment ports volumes networks healthcheck"
 
@@ -34,15 +35,19 @@ RULES='
     (if .healthcheck != null and ships_healthcheck then "\($name): repeats the healthcheck its image already ships" else empty end),
     (if any(.volumes[]?; .type == "bind" and ([.source] - $binds | length) > 0) then "\($name): bind mount outside the allowed list" else empty end),
     (if only_public and any(.volumes[]?; .type == "bind") then "\($name): public service must not have bind mounts" else empty end),
-    (if (.restart // "") != "unless-stopped" and $name != "portainer" then "\($name): restart must be unless-stopped" else empty end),
-    (if any(.ports[]?; (.host_ip // "") != "127.0.0.1") and ($open | index($name)) == null
+    (if $name == "portainer" then (if .restart != "always" then "\($name): restart must be always" else empty end)
+      elif (.restart // "") != "unless-stopped" then "\($name): restart must be unless-stopped" else empty end),
+    (if any(.ports[]?; . as $port | ($port.host_ip // "") != "127.0.0.1" and ($open | index("\($name):\($port.published)")) == null)
       then "\($name): published ports must bind 127.0.0.1" else empty end),
+    (if any(.volumes[]?; .type == "volume" and (.source // "") == "") then "\($name): anonymous volumes are not allowed" else empty end),
+    (if ($mem | index($name)) != null and .mem_limit == null then "\($name): needs mem_limit" else empty end),
     (if .privileged == true then "\($name): privileged is not allowed" else empty end),
     (if drops_all and low_port and ((.sysctls // {}) | has("net.ipv4.ip_unprivileged_port_start") | not)
       then "\($name): port below 1024 needs sysctl net.ipv4.ip_unprivileged_port_start=0" else empty end)
   ),
   (if $project == "infra" then empty else (.networks // {} | to_entries[] | select(.value.external != true) | "network \(.key): must be external") end),
   (.volumes // {} | to_entries[] | select(.value.name != ($project + "_" + .key)) | "volume \(.key): must not set name"),
+  ((.secrets // {}), (.configs // {}) | to_entries[] | select(.value.file != null) | "\(.key): secrets and configs must not mount host files"),
   (.volumes // {} | to_entries[] | select(.value.driver_opts != null) | "volume \(.key): driver_opts can hide a bind mount")
 '
 
@@ -86,7 +91,7 @@ for file in */docker-compose.yml; do
   [ -f "$env" ] || env=/dev/null
 
   if config=$(docker compose --env-file "$env" --project-name "$dir" -f "$file" --profile '*' config --format json 2>"$errors"); then
-    if violations=$(jq -r --arg project "$dir" --argjson ships "$SHIPS_HEALTHCHECK" --argjson binds "$ALLOWED_BIND_MOUNTS" --argjson open "$PUBLISHED_ON_ALL_INTERFACES" "$RULES" <<<"$config"); then
+    if violations=$(jq -r --arg project "$dir" --argjson ships "$SHIPS_HEALTHCHECK" --argjson binds "$ALLOWED_BIND_MOUNTS" --argjson open "$PUBLISHED_ON_ALL_INTERFACES" --argjson mem "$NEEDS_MEM_LIMIT" "$RULES" <<<"$config"); then
       report_lines "$file" "$violations"
     else
       report "$file" "compose rules could not run"
@@ -112,6 +117,6 @@ done
 # only <stack>/docker-compose.yml is checked, so any other compose file would deploy unchecked
 while IFS= read -r stray; do
   report "${stray#./}" "compose files go in <stack>/docker-compose.yml"
-done < <(find . \( -path ./.git -o -path ./.github \) -prune -o -name '*compose*.y*ml' -print | grep -vE '^\./[^/]+/docker-compose\.yml$' || true)
+done < <(find . \( -path ./.git -o -path ./.github/workflows \) -prune -o -name '*compose*.y*ml' -print | grep -vE '^\./[^/]+/docker-compose\.yml$' || true)
 
 exit "$failed"
