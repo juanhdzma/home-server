@@ -42,6 +42,7 @@ RULES='
     (if any(.volumes[]?; .type == "volume" and (.source // "") == "") then "\($name): anonymous volumes are not allowed" else empty end),
     (if ($mem | index($name)) != null and .mem_limit == null then "\($name): needs mem_limit" else empty end),
     (if .privileged == true then "\($name): privileged is not allowed" else empty end),
+    (if .volumes_from != null then "\($name): volumes_from can inherit mounts from another container" else empty end),
     (if drops_all and low_port and ((.sysctls // {}) | has("net.ipv4.ip_unprivileged_port_start") | not)
       then "\($name): port below 1024 needs sysctl net.ipv4.ip_unprivileged_port_start=0" else empty end)
   ),
