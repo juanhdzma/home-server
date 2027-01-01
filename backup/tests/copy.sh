@@ -87,3 +87,35 @@ run VOLUMES_DIR="$work/v_sibling" STUB_RSYNC_AFTER="$work/sibling.sh"
 check "$status" 0 "exit code with a symlink to a sibling of the volume folder"
 check "$(/usr/bin/find "$work/snapshot/vol-evil" -type f | wc -l | tr -d ' ')" 0 "database written into a sibling folder of staging"
 has run.log "vol/sub/inner.db: it resolves outside staging" "sibling folder is not logged"
+
+# a restore must bring back links, modes and dates, not just the bytes
+volume v_meta/app/_data/conf.txt conf
+volume v_meta/app/_data/app.db 'SQLite format 3'
+ln -s conf.txt "$work/v_meta/app/_data/link.txt"
+chmod 640 "$work/v_meta/app/_data/conf.txt" "$work/v_meta/app/_data/app.db"
+touch -t 202001020304 "$work/v_meta/app/_data/conf.txt"
+run VOLUMES_DIR="$work/v_meta"
+check "$status" 0 "exit code with links and modes"
+check "$(readlink "$work/snapshot/app/link.txt" || true)" conf.txt "symlink in the snapshot"
+meta() { python3 -I -c 'import os, sys; s = os.stat(sys.argv[1]); print(oct(s.st_mode & 0o777), int(s.st_mtime))' "$1"; }
+check "$(meta "$work/snapshot/app/conf.txt")" "$(meta "$work/v_meta/app/_data/conf.txt")" "mode and date of a file in the snapshot"
+check "$(meta "$work/snapshot/app/app.db" | cut -d' ' -f1)" 0o640 "mode of a sqlite database in the snapshot"
+
+# libredb and beszel keep recent rows only in the -wal file while they run, and rsync leaves it out
+if needs sqlite3; then
+  mkdir -p "$work/v_wal/app/_data"
+  python3 -I -c 'import sqlite3, sys, time
+db = sqlite3.connect(sys.argv[1], isolation_level=None)
+db.execute("pragma journal_mode=wal"); db.execute("pragma wal_autocheckpoint=0")
+db.execute("create table t(x)"); db.execute("insert into t values (42)")
+open(sys.argv[2], "w").close()
+time.sleep(30)' "$work/v_wal/app/_data/live.db" "$work/wal-ready" &
+  holder=$!
+  for _ in $(seq 50); do [ -e "$work/wal-ready" ] && break; sleep 0.1; done
+  [ -s "$work/v_wal/app/_data/live.db-wal" ] || fail "the test database has no -wal file"
+  run VOLUMES_DIR="$work/v_wal" STUB_SQLITE_REAL="$(command -v sqlite3)"
+  kill "$holder" 2>/dev/null || true
+  wait "$holder" 2>/dev/null || true
+  check "$status" 0 "exit code with a database in WAL mode"
+  check "$(sqlite3 "$work/snapshot/app/live.db" 'select x from t')" 42 "rows that only live in the -wal file"
+fi

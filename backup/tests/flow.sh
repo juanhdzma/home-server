@@ -45,6 +45,11 @@ check "$status" 0 "exit code when restic unlock fails"
 check "$(alerts)" 0 "alerts when restic unlock fails"
 check "$(backups)" 1 "snapshot taken when restic unlock fails"
 
+run VOLUMES_DIR="$work/v_portainer" STUB_DOCKER_START_FAIL=1
+[ "$status" != 0 ] || fail "exit code when portainer can't start after its copy"
+has curl.log "Portainer quedó detenido" "alert when portainer can't start after its copy"
+check "$(backups)" 0 "snapshot taken with portainer stopped"
+
 reset_logs
 set -m
 env VOLUMES_DIR="$work/v_portainer" STUB_RSYNC_HANG=1 STUB_DOCKER_START_FAIL=1 PATH="$work/bin:$PATH" bash "$work/run.sh" >"$work/run.log" 2>&1 &
