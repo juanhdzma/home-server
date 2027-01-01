@@ -83,6 +83,9 @@ run_case second-stack 'FAIL zz/docker-compose.yml: app: container_name must equa
 mkdir -p "$work/stray-compose/zz/deep"
 base > "$work/stray-compose/zz/deep/compose.yaml"
 run_case stray-compose 'zz/deep/compose.yaml: compose files go in' cat
+mkdir -p "$work/stray-override/app"
+base > "$work/stray-override/app/docker-compose.override.yml"
+run_case stray-override 'app/docker-compose.override.yml: compose files go in' cat
 run_case second-service 'second: container_name must equal' second_service
 run_case second-bind 'app: bind mount outside the allowed list' "after '- ALL' '    volumes:\n      - /var/run/docker.sock:/var/run/docker.sock\n      - /etc:/zz-etc'"
 run_case second-volume-name 'volume more: must not set name' "after '- ALL' '    volumes:\n      - data:/data\n      - more:/more' | { cat; printf 'volumes:\\n  data:\\n  more:\\n    name: custom\\n'; }"
@@ -99,6 +102,9 @@ run_case public-bind 'app: public service must not have bind mounts' "public | a
 run_case volume-bind-opts 'volume data: driver_opts can hide a bind mount' "public | after '- ALL' '    volumes:\n      - data:/data' | { cat; printf 'volumes:\\n  data:\\n    driver_opts:\\n      type: none\\n      o: bind\\n      device: /etc\\n'; }"
 run_case profile-hides-service 'evil: privileged is not allowed' profiled_service
 run_case healthcheck-disabled 'must not disable its healthcheck' "sed 's#ghcr.io/juanhdzma/crewi#ghcr.io/other/app#' | after 'restart:' '    healthcheck:\n      disable: true'"
+run_case healthcheck-none 'must not disable its healthcheck' "sed 's#ghcr.io/juanhdzma/crewi#ghcr.io/other/app#' | after 'restart:' '    healthcheck:\n      test: [\"NONE\"]'"
+run_case env-flow-list 'app: environment must be a map' "after '- ALL' '    environment: [\"A=1\"]'"
+run_case env-list-same-indent 'app: environment must be a map' "after '- ALL' '    environment:\n    - A=1'"
 run_case env-list 'app: environment must be a map' "after '- ALL' '    environment:\n      - A=1'"
 run_case published-on-any-address 'published ports must bind 127.0.0.1' "after '- ALL' '    ports:\n      - \"0.0.0.0:8080:8080\"'"
 run_case published-on-any-ipv6 'published ports must bind 127.0.0.1' "after '- ALL' '    ports:\n      - \"[::]:8080:8080\"'"

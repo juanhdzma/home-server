@@ -30,7 +30,7 @@ RULES='
     (if (networks_of | index("local_network")) != null and (networks_of | index("public_network")) != null
       then "\($name): must not be on local_network and public_network at once" else empty end),
     (if .healthcheck == null and (ships_healthcheck | not) then "\($name): needs a healthcheck, its image does not ship one" else empty end),
-    (if .healthcheck.disable == true then "\($name): must not disable its healthcheck" else empty end),
+    (if .healthcheck.disable == true or .healthcheck.test[0]? == "NONE" then "\($name): must not disable its healthcheck" else empty end),
     (if .healthcheck != null and ships_healthcheck then "\($name): repeats the healthcheck its image already ships" else empty end),
     (if any(.volumes[]?; .type == "bind" and ([.source] - $binds | length) > 0) then "\($name): bind mount outside the allowed list" else empty end),
     (if only_public and any(.volumes[]?; .type == "bind") then "\($name): public service must not have bind mounts" else empty end),
@@ -62,10 +62,11 @@ check_key_order() {
     in_services && /^    [a-z_]+:/ {
       key = $1; sub(":", "", key)
       in_env = (key == "environment")
+      if (in_env && $0 ~ /environment:[ \t]*\[/) print service ": environment must be a map, not a list"
       if (key in rank) { if (rank[key] < last) print service ": " key " is out of order"; last = rank[key] }
       next
     }
-    in_env && /^      - / { print service ": environment must be a map, not a list"; in_env = 0 }
+    in_env && /^    +- / { print service ": environment must be a map, not a list"; in_env = 0 }
   ' "$1"
 }
 
@@ -111,6 +112,6 @@ done
 # only <stack>/docker-compose.yml is checked, so any other compose file would deploy unchecked
 while IFS= read -r stray; do
   report "${stray#./}" "compose files go in <stack>/docker-compose.yml"
-done < <(find . \( -path ./.git -o -path ./.github \) -prune -o \( -name 'compose.y*ml' -o -name 'docker-compose.y*ml' \) -print | grep -vE '^\./[^/]+/docker-compose\.yml$' || true)
+done < <(find . \( -path ./.git -o -path ./.github \) -prune -o -name '*compose*.y*ml' -print | grep -vE '^\./[^/]+/docker-compose\.yml$' || true)
 
 exit "$failed"

@@ -101,7 +101,7 @@ cp portainer/docker-compose.yml ~/infra/portainer/
 docker compose -f ~/infra/portainer/docker-compose.yml up -d
 ```
 
-- **`local_network` is created by hand** because Portainer needs it before any stack exists. Every private stack, `infra` included, declares it as external; public apps use `public_network` instead. The `local_network` subnet is fixed because `moni` trusts the proxy headers of that range, and `automati` trusts `X-Real-IP` only from Nginx Proxy Manager at its fixed `172.21.255.250`, and lets the home LAN and the gateway `172.21.0.1` (the VPN) call it without the key.
+- **`local_network` is created by hand** because Portainer needs it before any stack exists. Every private stack, `infra` included, declares it as external; public apps use `public_network` instead. The `local_network` subnet is fixed because `moni` trusts the proxy headers of that range, and `automati` trusts `X-Real-IP` only from Nginx Proxy Manager at its fixed `172.21.255.250`, and lets the home LAN and the gateway `172.21.0.1` (VPN peers, Pi-hole and the host) call `/smart-home` without the key when they send `X-Client: widget`.
 - **The image uses the `alpine` tag** because the default one has no shell or `wget` for the healthcheck.
 - **Nginx Proxy Manager reaches it by name** (`portainer:9000`). Only `9443` is published, as direct access that doesn't depend on the proxy.
 
