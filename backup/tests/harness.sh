@@ -121,6 +121,12 @@ run() {
 
 fail() { echo "FAIL: $1"; sed "s/^/  | /" "$work/run.log"; exit 1; }
 check() { [ "$1" = "$2" ] || fail "$3 (expected $2, got $1)"; }
+# locally a missing tool only skips its tests; in CI it would hide them
+needs() {
+  command -v "$1" >/dev/null && return 0
+  [ -z "${CI:-}" ] || { echo "FAIL: $1 is missing in CI, so its tests would be skipped"; exit 1; }
+  return 1
+}
 has() { grep -qF -- "$2" "$work/$1" || fail "$3"; }
 alerts() { grep -c '/sendMessage$' "$work/curl.log" || true; }
 backups() { grep -c '^restic [^ ]* backup ' "$work/events.log" || true; }

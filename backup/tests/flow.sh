@@ -62,7 +62,7 @@ has curl.log "Portainer quedó detenido" "alert that portainer stayed stopped af
 for _ in $(seq 30); do grep -q "docker: simulated start failure" "$work/run.log" && break; sleep 0.1; done
 has run.log "docker: simulated start failure" "reason of the failed start after SIGTERM is not logged"
 
-if command -v flock >/dev/null; then
+if needs flock; then
   flock "$work/lock" sleep 3 &
   sleep 0.5
   run VOLUMES_DIR="$work/v_app"

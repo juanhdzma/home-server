@@ -62,7 +62,7 @@ check "$(cat "$work/snapshot/vol/ok.db")" snapshot "regular database next to the
 has run.log "vol/file.db: it resolves outside staging" "skipped database is not logged"
 has run.log "vol/sub/inner.db: it resolves outside staging" "skipped folder is not logged"
 
-if command -v sqlite3 >/dev/null; then
+if needs sqlite3; then
   real_sqlite3=$(command -v sqlite3)
   mkdir -p "$work/v_quote/q/_data"
   "$real_sqlite3" "$work/v_quote/q/_data/it's.db" 'create table t(x); insert into t values (1)'
