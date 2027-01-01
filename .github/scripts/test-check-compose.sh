@@ -44,6 +44,9 @@ run_case() {
 
 public() { sed 's/local_network/public_network/'; }
 no_cap_drop() { grep -v -e cap_drop -e '- ALL'; }
+profiled_service() {
+  after '- local_network' '  evil:\n    image: ghcr.io/juanhdzma/crewi:latest\n    container_name: evil\n    profiles: ["x"]\n    privileged: true\n    security_opt:\n      - no-new-privileges:true\n    cap_drop:\n      - ALL\n    networks:\n      - local_network'
+}
 second_service() {
   after '- local_network' '  second:\n    image: ghcr.io/juanhdzma/crewi:latest\n    container_name: nope\n    security_opt:\n      - no-new-privileges:true\n    cap_drop:\n      - ALL\n    networks:\n      - local_network'
 }
@@ -77,6 +80,9 @@ run_case key-order-mem-limit 'app: mem_limit is out of order' "after '- local_ne
 mkdir -p "$work/second-stack/zz"
 base | grep -v container_name > "$work/second-stack/zz/docker-compose.yml"
 run_case second-stack 'FAIL zz/docker-compose.yml: app: container_name must equal' cat
+mkdir -p "$work/stray-compose/zz/deep"
+base > "$work/stray-compose/zz/deep/compose.yaml"
+run_case stray-compose 'zz/deep/compose.yaml: compose files go in' cat
 run_case second-service 'second: container_name must equal' second_service
 run_case second-bind 'app: bind mount outside the allowed list' "after '- ALL' '    volumes:\n      - /var/run/docker.sock:/var/run/docker.sock\n      - /etc:/zz-etc'"
 run_case second-volume-name 'volume more: must not set name' "after '- ALL' '    volumes:\n      - data:/data\n      - more:/more' | { cat; printf 'volumes:\\n  data:\\n  more:\\n    name: custom\\n'; }"
@@ -91,6 +97,11 @@ run_case env-allows-empty '${A?x} must be written as' "after '- ALL' '    enviro
 run_case env-empty-literal 'B is in example.env but not required' "after '- ALL' '    environment:\n      B: \"\"'" 'B=1'
 run_case public-bind 'app: public service must not have bind mounts' "public | after '- ALL' '    volumes:\n      - /var/run/docker.sock:/var/run/docker.sock'"
 run_case volume-bind-opts 'volume data: driver_opts can hide a bind mount' "public | after '- ALL' '    volumes:\n      - data:/data' | { cat; printf 'volumes:\\n  data:\\n    driver_opts:\\n      type: none\\n      o: bind\\n      device: /etc\\n'; }"
+run_case profile-hides-service 'evil: privileged is not allowed' profiled_service
+run_case healthcheck-disabled 'must not disable its healthcheck' "sed 's#ghcr.io/juanhdzma/crewi#ghcr.io/other/app#' | after 'restart:' '    healthcheck:\n      disable: true'"
+run_case env-list 'app: environment must be a map' "after '- ALL' '    environment:\n      - A=1'"
+run_case published-on-any-address 'published ports must bind 127.0.0.1' "after '- ALL' '    ports:\n      - \"0.0.0.0:8080:8080\"'"
+run_case published-on-any-ipv6 'published ports must bind 127.0.0.1' "after '- ALL' '    ports:\n      - \"[::]:8080:8080\"'"
 run_case privileged 'app: privileged is not allowed' "after '- ALL' '    privileged: true'"
 
 echo "ok: check-compose catches every rule"
