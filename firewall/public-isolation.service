@@ -1,8 +1,8 @@
 [Unit]
 Description=Keep public containers out of private networks
 After=docker.service
-Requires=docker.service
-PartOf=docker.service
+# Requires= would start Docker again from the timer while it's stopped for maintenance
+Requisite=docker.service
 
 [Service]
 Type=oneshot

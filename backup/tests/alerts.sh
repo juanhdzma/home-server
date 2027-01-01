@@ -34,22 +34,24 @@ iconv -f utf-8 -t utf-8 "$work/curl.log" >/dev/null 2>&1 || fail "alert is not v
 
 run VOLUMES_DIR="$work/v_app"
 check "$(alerts)" 0 "alerts with the public isolation rules loaded"
-check "$(grep -c -- '^-w -C ' "$work/iptables.log")" 3 "public isolation rules checked"
-for chain in DOCKER-USER PUBLIC-ISOLATION INPUT; do
-  run VOLUMES_DIR="$work/v_app" STUB_IPTABLES_MISSING=$chain
-  check "$status" 0 "exit code without the $chain public isolation rule"
-  check "$(alerts)" 1 "alerts without the $chain public isolation rule"
-  has curl.log "firewall de las apps públicas" "alert without the $chain rule does not name the firewall"
-  check "$(backups)" 1 "snapshot taken without the $chain public isolation rule"
-done
-run VOLUMES_DIR="$work/v_app" STUB_NO_PUBLIC_NETWORK=1
-check "$(alerts)" 1 "alerts without public_network"
+check "$(cat "$work/firewall.log")" check "public isolation rules checked"
+run VOLUMES_DIR="$work/v_app" STUB_FIREWALL_MISSING=1
+check "$status" 0 "exit code without the public isolation rules"
+check "$(alerts)" 1 "alerts without the public isolation rules"
+has curl.log "firewall de las apps públicas" "alert without the rules does not name the firewall"
+check "$(backups)" 1 "snapshot taken without the public isolation rules"
 
 volume 'v_odd/db/_data/a<b&c.db' 'SQLite format 3'
 run VOLUMES_DIR="$work/v_odd" STUB_SQLITE_FAIL=1
 check "$(alerts)" 1 "alerts when sqlite3 fails on an odd file name"
 has curl.log 'a&lt;b&amp;c.db' "failed command is not HTML escaped"
 ! grep -qF 'a<b&c.db' "$work/curl.log" || fail "raw file name reaches Telegram"
+
+run VOLUMES_DIR="$work/v_app" STUB_FIREWALL_MISSING=1 STUB_TELEGRAM_DOWN=1
+check "$status" 0 "exit code when Telegram is down"
+check "$(backups)" 1 "snapshot taken when Telegram is down"
+run VOLUMES_DIR="$work/v_app" STUB_RSYNC_EXIT=23 STUB_TELEGRAM_DOWN=1
+check "$status" 23 "exit code of a failed copy when Telegram is down"
 
 run VOLUMES_DIR="$work/v_app" STUB_FIND_FAIL=1
 check "$status" 1 "exit code when find fails"

@@ -153,14 +153,6 @@ path, root = map(os.path.realpath, sys.argv[1:])
 print("yes" if path.startswith(root + os.sep) else "no")' "$1" "$2"
 }
 
-public_isolation_loaded() {
-  local subnet
-  subnet=$(docker network inspect public_network -f '{{(index .IPAM.Config 0).Subnet}}') &&
-    iptables -w -C DOCKER-USER -j PUBLIC-ISOLATION &&
-    iptables -w -C PUBLIC-ISOLATION -s "$subnet" -d 192.168.0.0/16 -m conntrack --ctstate NEW -j DROP &&
-    iptables -w -C INPUT -s "$subnet" -m conntrack --ctstate NEW -j DROP
-}
-
 is_sqlite() {
   head -c 15 "$1" 2>/dev/null | cmp -s - <(printf 'SQLite format 3')
 }
@@ -205,8 +197,8 @@ if [ "${REPORT:-}" = 1 ]; then
   exit 0
 fi
 
-public_isolation_loaded 2>/dev/null ||
-  send_telegram "$(backup_message '🔴 El firewall de las apps públicas no está cargado: pueden llegar a la LAN y al server.\nCorre <code>sudo systemctl restart public-isolation</code> y revisa <code>journalctl -u public-isolation</code>')"
+public-isolation check >/dev/null 2>&1 ||
+  send_telegram "$(backup_message '🔴 El firewall de las apps públicas no está cargado: pueden llegar a la LAN, al server o al router.\nCorre <code>sudo systemctl restart public-isolation</code> y revisa <code>journalctl -u public-isolation</code>')"
 
 rm -rf "$STAGING"
 mkdir -p "$STAGING"
