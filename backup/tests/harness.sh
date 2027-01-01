@@ -80,7 +80,7 @@ stub restic <<'STUB'
 echo "restic $RESTIC_REPOSITORY $*" >> "$work/events.log"
 [ "$1" != backup ] || cp -a "$2" "$work/snapshot"
 [ "$1" != stats ] || echo '{"total_size":1500000,"snapshots_count":3}'
-[ "$1" != "${STUB_RESTIC_FAIL:-}" ]
+[ "$1" != "${STUB_RESTIC_FAIL:-}" ] || exit "${STUB_RESTIC_EXIT:-1}"
 STUB
 stub mktemp <<STUB
 exec $real_mktemp "\$work/tmp/XXXXXX"
@@ -123,6 +123,11 @@ check() { [ "$1" = "$2" ] || fail "$3 (expected $2, got $1)"; }
 needs() {
   command -v "$1" >/dev/null && return 0
   [ -z "${CI:-}" ] || { echo "FAIL: $1 is missing in CI, so its tests would be skipped"; exit 1; }
+  return 1
+}
+needs_root() {
+  [ "$(id -u)" = 0 ] && return 0
+  [ -z "${CI:-}" ] || { echo "FAIL: the tests run without root in CI, so the owner tests would be skipped"; exit 1; }
   return 1
 }
 has() { grep -qF -- "$2" "$work/$1" || fail "$3"; }

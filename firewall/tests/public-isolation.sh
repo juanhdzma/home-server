@@ -100,4 +100,9 @@ done
 if checks WAN_EMPTY=1; then fail "check passes with no public IP rule"; fi
 if checks TIMER_INACTIVE=1; then fail "check passes with the public IP timer stopped"; fi
 
+# without these a reboot leaves the rule or its public IP refresh off
+units=$(dirname "$script")
+grep -qx 'WantedBy=docker.service' "$units/public-isolation.service" || fail "the rule is not started with Docker"
+grep -qx 'WantedBy=timers.target' "$units/public-isolation.timer" || fail "the public IP timer is not started at boot"
+
 echo "ok: public isolation rules"

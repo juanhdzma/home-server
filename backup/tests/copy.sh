@@ -109,6 +109,15 @@ meta() { python3 -I -c 'import os, sys; s = os.stat(sys.argv[1]); print(oct(s.st
 check "$(meta "$work/snapshot/app/conf.txt")" "$(meta "$work/v_meta/app/_data/conf.txt")" "mode and date of a file in the snapshot"
 check "$(meta "$work/snapshot/app/app.db" | cut -d' ' -f1)" 0o640 "mode of a sqlite database in the snapshot"
 
+# fondi and libredb run as uid 10001 and 1001 and can't write a restore owned by root
+if needs_root; then
+  chown 10001:1001 "$work/v_meta/app/_data/conf.txt" "$work/v_meta/app/_data/app.db"
+  run VOLUMES_DIR="$work/v_meta"
+  check "$status" 0 "exit code with owned files"
+  check "$(stat -c %u:%g "$work/snapshot/app/conf.txt")" 10001:1001 "owner of a file in the snapshot"
+  check "$(stat -c %u:%g "$work/snapshot/app/app.db")" 10001:1001 "owner of a sqlite database in the snapshot"
+fi
+
 # libredb and beszel keep recent rows only in the -wal file while they run, and rsync leaves it out
 if needs sqlite3; then
   mkdir -p "$work/v_wal/app/_data"

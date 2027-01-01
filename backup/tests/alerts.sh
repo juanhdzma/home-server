@@ -63,6 +63,14 @@ for step in backup forget check; do
   check "$(alerts)" 1 "alerts when restic $step fails"
 done
 
+# restic exits 3 when some files could not be read: the snapshot is incomplete
+run VOLUMES_DIR="$work/v_app" STUB_RESTIC_FAIL=backup STUB_RESTIC_EXIT=3
+check "$status" 3 "exit code when the snapshot is incomplete"
+check "$(alerts)" 1 "alerts when the snapshot is incomplete"
+if grep -q '^restic [^ ]* forget ' "$work/events.log"; then fail "pruned after an incomplete snapshot"; fi
+
+grep -qx 'WantedBy=timers.target' "$dir/home-backup.timer" || fail "the backup timer is not started at boot"
+
 run VOLUMES_DIR="$work/v_portainer" STUB_RSYNC_EXIT=23 STUB_DOCKER_START_FAIL=1
 check "$status" 23 "exit code when portainer cannot be restarted"
 check "$(alerts)" 2 "alerts when portainer cannot be restarted"
