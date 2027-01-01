@@ -105,7 +105,7 @@ docker compose -f ~/infra/portainer/docker-compose.yml up -d
 - **The image uses the `alpine` tag** because the default one has no shell or `wget` for the healthcheck.
 - **Nginx Proxy Manager reaches it by name** (`portainer:9000`). Only `9443` is published, as direct access that doesn't depend on the proxy.
 
-Then deploy every other folder as a stack, one by one. Start with `infra`: it creates the `vpn_wg` network that `vpn` uses as external, and the `public_network` that public apps use. Right after it, install the [public isolation rule](PUBLIC.md#block-private-addresses), before deploying any public app: their tunnel routes already exist in Cloudflare, so they would be online without it.
+Then deploy every other folder as a stack, one by one. Start with `infra`: it creates the `vpn_wg` network that `vpn` uses as external, and the `public_network` that public apps use. Right after it, install the [public isolation rule](PUBLIC.md#block-private-addresses), before deploying any public app: their tunnel routes already exist in Cloudflare, so they would be online without it. Before deploying `vpn`, load the [wg-easy modules](#wg-easy), or it restarts in a loop.
 
 ### Deploy a stack
 
@@ -125,7 +125,7 @@ Then deploy every other folder as a stack, one by one. Start with `infra`: it cr
 3. **Deploy the stack.** Images come from Docker Hub and GitHub Container Registry, and all of them are public, so no registry credentials are needed.
 4. If it needs a domain, publish it as described in [Configure the apps](#configure-the-apps) or [Public apps](PUBLIC.md).
 
-To change a stack later, push the change and use **Pull and redeploy** in Portainer. Its environment variables stay as they were.
+To change a stack later, push the change, wait for the `compose` check on GitHub to pass, and then use **Pull and redeploy** in Portainer: Portainer deploys whatever is on `master`, even a compose the check rejects. Its environment variables stay as they were.
 
 The Nginx Proxy Manager admin panel listens only on the server's loopback. It's normally reached at `https://proxy.nufi.com.co`; for the first access on a new server, or if that proxy host breaks, open a tunnel from your machine and go to `http://localhost:8181`:
 
