@@ -105,7 +105,7 @@ docker compose -f ~/infra/portainer/docker-compose.yml up -d
 - **The image uses the `alpine` tag** because the default one has no shell or `wget` for the healthcheck.
 - **Nginx Proxy Manager reaches it by name** (`portainer:9000`). Only `9443` is published, as direct access that doesn't depend on the proxy.
 
-Then deploy every other folder as a stack, one by one. Start with `infra`: it creates the `vpn_wg` network that `vpn` uses as external, and the `public_network` that public apps use.
+Then deploy every other folder as a stack, one by one. Start with `infra`: it creates the `vpn_wg` network that `vpn` uses as external, and the `public_network` that public apps use. Right after it, install the [public isolation rule](PUBLIC.md#block-private-addresses), before deploying any public app: their tunnel routes already exist in Cloudflare, so they would be online without it.
 
 ### Deploy a stack
 

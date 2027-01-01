@@ -8,7 +8,7 @@ The tunnel is created in Cloudflare under **Networking → Tunnels**, with the `
 
 ## Block private addresses
 
-After deploying the `infra` stack, which creates `public_network`, install the rule from [`firewall/`](../firewall). It's applied again every time Docker starts:
+Right after deploying the `infra` stack, which creates `public_network`, and before any public app, install the rule from [`firewall/`](../firewall). It's applied again every time Docker starts:
 
 ```sh
 sudo install -m 755 firewall/public-isolation.sh /usr/local/bin/public-isolation
