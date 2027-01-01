@@ -8,14 +8,16 @@ The tunnel is created in Cloudflare under **Networking → Tunnels**, with the `
 
 ## Block private addresses
 
-Right after deploying the `infra` stack, which creates `public_network`, and before any public app, install the rule from [`firewall/`](../firewall). It's applied again every time Docker starts:
+Right after deploying the `infra` stack, which creates `public_network`, and before any public app, install the rule from [`firewall/`](../firewall). It's applied again every time Docker starts and every 15 minutes:
 
 ```sh
 sudo install -m 755 firewall/public-isolation.sh /usr/local/bin/public-isolation
-sudo install -m 644 firewall/public-isolation.service /etc/systemd/system/
+sudo install -m 644 firewall/public-isolation.service firewall/public-isolation.timer /etc/systemd/system/
 sudo systemctl daemon-reload
-sudo systemctl enable --now public-isolation.service
+sudo systemctl enable --now public-isolation.service public-isolation.timer
 ```
+
+The rule also blocks the home's public IP, because the router answers its admin there too. That IP changes, so the timer runs the script again every 15 minutes; if the lookup fails, the previous public IP rule stays.
 
 The `public_network` subnet is fixed in `infra/docker-compose.yml` because the rule is built from it, so recreating the network keeps the rule valid. If you change the subnet, run `sudo systemctl restart public-isolation`. Containers there resolve names through the server's DNS servers, so those have to be public ones.
 

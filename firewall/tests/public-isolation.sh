@@ -9,7 +9,13 @@ subnet=172.30.0.0/24
 cat > "$work/docker" <<STUB
 #!/bin/sh
 [ -z "\${DOCKER_FAILS:-}" ] || exit 1
+[ "\$1 \$2 \$3" = "network inspect public_network" ] || { echo "inspected the wrong network: \$*" >&2; exit 1; }
 echo $subnet
+STUB
+cat > "$work/curl" <<'STUB'
+#!/bin/sh
+[ -z "${CURL_FAILS:-}" ] || exit 7
+printf 'fl=1\nip=%s\nts=1\n' "${WAN_IP:-203.0.113.7}"
 STUB
 cat > "$work/iptables" <<STUB
 #!/bin/sh
@@ -17,37 +23,62 @@ echo "\$*" >> $work/log
 [ "\$1" = -w ] || { echo "iptables called without -w" >&2; exit 99; }
 shift
 case "\$1" in
-  -A) exit "\${APPEND_FAILS:-0}" ;;
   -N) exit "\${CHAIN_EXISTS:-0}" ;;
   -C) exit "\${RULE_EXISTS:-1}" ;;
 esac
 STUB
-chmod +x "$work/docker" "$work/iptables"
+cat > "$work/iptables-restore" <<STUB
+#!/bin/sh
+[ "\$*" = "-w --noflush" ] || { echo "iptables-restore called without -w --noflush" >&2; exit 99; }
+cat > $work/restore
+exit "\${RESTORE_FAILS:-0}"
+STUB
+chmod +x "$work/docker" "$work/curl" "$work/iptables" "$work/iptables-restore"
 
-PATH="$work:$PATH" bash "$script"
-diff - "$work/log" <<EXPECTED || { echo "FAIL: first run"; exit 1; }
--w -N PUBLIC-ISOLATION
--w -A PUBLIC-ISOLATION -s $subnet -d $subnet -j RETURN
--w -A PUBLIC-ISOLATION -s $subnet -d 10.0.0.0/8 -m conntrack --ctstate NEW -j DROP
--w -A PUBLIC-ISOLATION -s $subnet -d 172.16.0.0/12 -m conntrack --ctstate NEW -j DROP
--w -A PUBLIC-ISOLATION -s $subnet -d 192.168.0.0/16 -m conntrack --ctstate NEW -j DROP
--w -A PUBLIC-ISOLATION -s $subnet -d 169.254.0.0/16 -m conntrack --ctstate NEW -j DROP
--w -A PUBLIC-ISOLATION -s $subnet -d 100.64.0.0/10 -m conntrack --ctstate NEW -j DROP
+run() { : > "$work/log"; : > "$work/restore"; env "$@" PATH="$work:$PATH" bash "$script"; }
+fail() { echo "FAIL: $1"; exit 1; }
+
+run
+diff - "$work/restore" <<EXPECTED || fail "rules of the first run"
+*filter
+:PUBLIC-ISOLATION - [0:0]
+-A PUBLIC-ISOLATION -s $subnet -d $subnet -j RETURN
+-A PUBLIC-ISOLATION -s $subnet -d 10.0.0.0/8 -m conntrack --ctstate NEW -j DROP
+-A PUBLIC-ISOLATION -s $subnet -d 172.16.0.0/12 -m conntrack --ctstate NEW -j DROP
+-A PUBLIC-ISOLATION -s $subnet -d 192.168.0.0/16 -m conntrack --ctstate NEW -j DROP
+-A PUBLIC-ISOLATION -s $subnet -d 169.254.0.0/16 -m conntrack --ctstate NEW -j DROP
+-A PUBLIC-ISOLATION -s $subnet -d 100.64.0.0/10 -m conntrack --ctstate NEW -j DROP
+-A PUBLIC-ISOLATION -j PUBLIC-ISOLATION-WAN
+:PUBLIC-ISOLATION-WAN - [0:0]
+-A PUBLIC-ISOLATION-WAN -s $subnet -d 203.0.113.7/32 -m conntrack --ctstate NEW -j DROP
+COMMIT
+EXPECTED
+diff - "$work/log" <<EXPECTED || fail "iptables calls of the first run"
+-w -N PUBLIC-ISOLATION-WAN
 -w -C DOCKER-USER -j PUBLIC-ISOLATION
 -w -I DOCKER-USER -j PUBLIC-ISOLATION
 -w -C INPUT -s $subnet -m conntrack --ctstate NEW -j DROP
 -w -I INPUT -s $subnet -m conntrack --ctstate NEW -j DROP
 EXPECTED
 
-: > "$work/log"
-CHAIN_EXISTS=1 RULE_EXISTS=0 PATH="$work:$PATH" bash "$script"
-grep -qx -- '-w -F PUBLIC-ISOLATION' "$work/log" || { echo "FAIL: rerun does not flush the chain"; exit 1; }
-! grep -q -- '^-w -I' "$work/log" || { echo "FAIL: rerun duplicates the jump rules"; exit 1; }
+run CHAIN_EXISTS=1 RULE_EXISTS=0 WAN_IP=198.51.100.9
+! grep -q -- '^-w -I' "$work/log" || fail "rerun duplicates the jump rules"
+grep -qx -- "-A PUBLIC-ISOLATION-WAN -s $subnet -d 198.51.100.9/32 -m conntrack --ctstate NEW -j DROP" "$work/restore" ||
+  fail "rerun does not block the new public IP"
+! grep -q 203.0.113.7 "$work/restore" || fail "rerun keeps blocking the old public IP"
 
-: > "$work/log"
-if DOCKER_FAILS=1 PATH="$work:$PATH" bash "$script" 2>/dev/null; then echo "FAIL: succeeds without the network subnet"; exit 1; fi
-[ ! -s "$work/log" ] || { echo "FAIL: touches iptables without the network subnet"; exit 1; }
-if APPEND_FAILS=1 PATH="$work:$PATH" bash "$script" 2>/dev/null; then echo "FAIL: succeeds when a rule can't be added"; exit 1; fi
-! grep -q -- '^-w -I' "$work/log" || { echo "FAIL: activates the chain after a failed rule"; exit 1; }
+for broken in CURL_FAILS=1 'WAN_IP=<html>' WAN_IP=203.0.113; do
+  run CHAIN_EXISTS=1 "$broken" 2>/dev/null || fail "fails when the public IP lookup gives $broken"
+  ! grep -q -- ':PUBLIC-ISOLATION-WAN' "$work/restore" || fail "replaces the public IP rule when the lookup gives $broken"
+  grep -qx -- '-A PUBLIC-ISOLATION -j PUBLIC-ISOLATION-WAN' "$work/restore" || fail "drops the public IP jump when the lookup gives $broken"
+  grep -qx -- "-A PUBLIC-ISOLATION -s $subnet -d 192.168.0.0/16 -m conntrack --ctstate NEW -j DROP" "$work/restore" ||
+    fail "private rules missing when the lookup gives $broken"
+done
+
+if run DOCKER_FAILS=1 2>/dev/null; then fail "succeeds without the network subnet"; fi
+[ ! -s "$work/log" ] && [ ! -s "$work/restore" ] || fail "touches iptables without the network subnet"
+
+if run RESTORE_FAILS=1 2>/dev/null; then fail "succeeds when the rules can't be loaded"; fi
+! grep -q -- '^-w -I' "$work/log" || fail "activates the chain after failing to load the rules"
 
 echo "ok: public isolation rules"

@@ -6,7 +6,6 @@ PartOf=docker.service
 
 [Service]
 Type=oneshot
-RemainAfterExit=yes
 ExecStart=/usr/local/bin/public-isolation
 
 [Install]
