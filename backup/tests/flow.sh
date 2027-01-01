@@ -47,7 +47,7 @@ check "$(backups)" 1 "snapshot taken when restic unlock fails"
 
 reset_logs
 set -m
-env VOLUMES_DIR="$work/v_portainer" STUB_RSYNC_HANG=1 PATH="$work/bin:$PATH" bash "$work/run.sh" >"$work/run.log" 2>&1 &
+env VOLUMES_DIR="$work/v_portainer" STUB_RSYNC_HANG=1 STUB_DOCKER_START_FAIL=1 PATH="$work/bin:$PATH" bash "$work/run.sh" >"$work/run.log" 2>&1 &
 script_pid=$!
 set +m
 for _ in $(seq 50); do grep -q '^rsync' "$work/events.log" && break; sleep 0.1; done
@@ -55,8 +55,12 @@ kill -TERM -- "-$script_pid"
 status=0
 wait "$script_pid" || status=$?
 check "$status" 143 "exit code when the backup is terminated"
-check "$(alerts)" 1 "alerts when the backup is terminated"
+check "$(alerts)" 2 "alerts when the backup is terminated and portainer can't start"
 has events.log "docker start portainer" "portainer not restarted after SIGTERM"
+has curl.log "Portainer quedó detenido" "alert that portainer stayed stopped after SIGTERM"
+# no pipe waits for the stderr tee here, so give it a moment to write
+for _ in $(seq 30); do grep -q "docker: simulated start failure" "$work/run.log" && break; sleep 0.1; done
+has run.log "docker: simulated start failure" "reason of the failed start after SIGTERM is not logged"
 
 if command -v flock >/dev/null; then
   flock "$work/lock" sleep 3 &

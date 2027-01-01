@@ -45,6 +45,12 @@ done
 run VOLUMES_DIR="$work/v_app" STUB_NO_PUBLIC_NETWORK=1
 check "$(alerts)" 1 "alerts without public_network"
 
+volume 'v_odd/db/_data/a<b&c.db' 'SQLite format 3'
+run VOLUMES_DIR="$work/v_odd" STUB_SQLITE_FAIL=1
+check "$(alerts)" 1 "alerts when sqlite3 fails on an odd file name"
+has curl.log 'a&lt;b&amp;c.db' "failed command is not HTML escaped"
+! grep -qF 'a<b&c.db' "$work/curl.log" || fail "raw file name reaches Telegram"
+
 run VOLUMES_DIR="$work/v_app" STUB_FIND_FAIL=1
 check "$status" 1 "exit code when find fails"
 check "$(alerts)" 1 "alerts when find fails"
